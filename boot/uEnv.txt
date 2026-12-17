@@ -12,5 +12,5 @@ bootdelay=2
 overlay_size=256M
 
 chkoverlay=setenv rootopt rw; setenv ovopt; if fatload mmc ${boot_mmc}:1 0x09000000 overlay; then setenv rootopt ro; setenv ovopt "overlayroot=tmpfs overlayroot_size=${overlay_size} init=/usr/local/sbin/f3rp70-overlay-init"; fi
-go_boot=setenv bootargs "console=ttyPS0,115200 log_buf_len=128K root=/dev/mmcblk${boot_mmc}p2 ${rootopt} rootwait panic=10 vmalloc=512M ${ovopt}" && bootz 0x04000000 - 0x08000000
+go_boot=setenv bootargs "console=ttyPS0,115200 log_buf_len=128K root=/dev/mmcblk${boot_mmc}p2 ${rootopt} rootwait panic=10 vmalloc=512M net.ifnames=0 ${ovopt}" && bootz 0x04000000 - 0x08000000
 autoboot=run chkoverlay; fatload mmc ${boot_mmc}:1 0x04000000 /zImage && fatload mmc ${boot_mmc}:1 0x08000000 /zynq-f3rp70.dtb && run go_boot
