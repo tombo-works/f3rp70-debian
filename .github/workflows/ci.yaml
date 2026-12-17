@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run static checks
+        run: ./scripts/check-static.sh
+
+      - name: REUSE license compliance check
+        uses: fsfe/reuse-action@v5

@@ -1,0 +1,36 @@
+version = 1
+
+[[annotations]]
+path = [
+    ".gitignore",
+    "VERSION",
+    "CHANGELOG.md",
+    "README.md",
+    "FOR_DEVELOPERS.md",
+    "REUSE.toml",
+    "config/mmdebstrap/packages.txt",
+    "overlay/etc/hostname",
+    "overlay/etc/hosts",
+    "overlay/etc/fstab",
+]
+SPDX-FileCopyrightText = "2026 Tombo Works"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "config/kernel/**"
+SPDX-FileCopyrightText = "2026 Tombo Works"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = [
+    "Makefile",
+    "config/versions.mk",
+    "config/genimage.cfg.in",
+    "boot/uEnv.txt",
+    "overlay/etc/**",
+    "overlay/usr/**",
+    "scripts/**",
+    ".github/**",
+]
+SPDX-FileCopyrightText = "2026 Tombo Works"
+SPDX-License-Identifier = "Apache-2.0"

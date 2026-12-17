@@ -1,0 +1,77 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# Clean-room PID 1 init wrapper for read-only ext4 root + tmpfs OverlayFS mode.
+# Invoked by U-Boot when the 'overlay' flag file is present on SD partition 1:
+#   root=/dev/mmcblkXp2 ro ... overlayroot=tmpfs overlayroot_size=256M init=/usr/local/sbin/f3rp70-overlay-init
+
+set -u
+
+log_kmsg() {
+	if [ -w /dev/kmsg ]; then
+		printf 'f3rp70-overlay-init: %s\n' "$1" > /dev/kmsg 2>/dev/null || true
+	fi
+	printf 'f3rp70-overlay-init: %s\n' "$1" >&2
+}
+
+fallback_init() {
+	log_kmsg "ERROR: $1; falling back to /sbin/init"
+	exec /sbin/init "$@"
+}
+
+# Ensure base virtual filesystems are mounted
+mountpoint -q /proc || mount -t proc proc /proc || fallback_init "mount /proc failed" "$@"
+mountpoint -q /sys  || mount -t sysfs sysfs /sys || fallback_init "mount /sys failed" "$@"
+mountpoint -q /dev  || mount -t devtmpfs devtmpfs /dev || fallback_init "mount /dev failed" "$@"
+
+# Parse optional overlayroot_size=<SIZE> from kernel command line (default 256M)
+TMPFS_SIZE="256M"
+if [ -r /proc/cmdline ]; then
+	for arg in $(cat /proc/cmdline); do
+		case "$arg" in
+			overlayroot_size=*)
+				val="${arg#overlayroot_size=}"
+				case "$val" in
+					*[!0-9KMGkmg%]*) ;;
+					"") ;;
+					*) TMPFS_SIZE="$val" ;;
+				esac
+				;;
+		esac
+	done
+fi
+
+# Verify mountpoints pre-created in the read-only root image
+for d in /rootfs.ro /rootfs.rw /rootfs; do
+	[ -d "$d" ] || fallback_init "missing mountpoint $d" "$@"
+done
+
+# Mount RAM upper layer and OverlayFS merged root
+mount -t tmpfs -o "rw,noatime,mode=0755,size=${TMPFS_SIZE}" tmpfs /rootfs.rw \
+	|| fallback_init "mount tmpfs (${TMPFS_SIZE}) failed" "$@"
+mkdir -p /rootfs.rw/upper /rootfs.rw/work \
+	|| fallback_init "mkdir upper/work failed" "$@"
+mount -t overlay overlay \
+	-o lowerdir=/,upperdir=/rootfs.rw/upper,workdir=/rootfs.rw/work /rootfs \
+	|| fallback_init "mount overlay failed" "$@"
+
+# Adjust RAM-only /etc/fstab so systemd-remount-fs / fsck do not try to remount
+# the read-only ext4 lower layer as rw on top of the overlay root.
+if [ -f /rootfs/etc/fstab ]; then
+	sed -E 's|^([^#[:space:]]+[[:space:]]+/[[:space:]]+ext4[[:space:]].*)$|# [overlay-mode] \1|' \
+		/rootfs/etc/fstab > /rootfs/etc/fstab.overlay.tmp \
+		&& mv /rootfs/etc/fstab.overlay.tmp /rootfs/etc/fstab
+fi
+
+# Move virtual filesystems and upper layer into the new root before pivot_root
+mount --move /rootfs.rw /rootfs/rootfs.rw || fallback_init "move /rootfs.rw failed" "$@"
+mount --move /proc /rootfs/proc           || fallback_init "move /proc failed" "$@"
+mount --move /sys /rootfs/sys             || fallback_init "move /sys failed" "$@"
+mount --move /dev /rootfs/dev             || fallback_init "move /dev failed" "$@"
+
+cd /rootfs || fallback_init "cd /rootfs failed" "$@"
+pivot_root . rootfs.ro || fallback_init "pivot_root failed" "$@"
+
+log_kmsg "overlay root active (lower=/rootfs.ro ro, upper=tmpfs ${TMPFS_SIZE})"
+exec chroot . /sbin/init "$@"

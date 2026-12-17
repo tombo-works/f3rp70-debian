@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# genimage template for Yokogawa F3RP70-2L (MBR 2 partitions, 1 MiB aligned).
+# Placeholders @BOOT_SIZE_MB@, @ROOTFS_SIZE_MB@, @IMAGE_NAME@ are expanded by build-image.sh.
+
+image boot.vfat {
+    vfat {
+        label = "F3RP70BOOT"
+        extraargs = "-F 32"
+        files = {
+            "uEnv.txt",
+            "zImage",
+            "zynq-f3rp70.dtb",
+        }
+    }
+    size = @BOOT_SIZE_MB@M
+}
+
+image rootfs.ext4 {
+    ext4 {
+        label = "F3RP70ROOT"
+        use-mke2fs = true
+        extraargs = "-O ^metadata_csum_seed"
+    }
+    size = @ROOTFS_SIZE_MB@M
+    mountpoint = "/"
+}
+
+image @IMAGE_NAME@ {
+    hdimage {
+        partition-table-type = "mbr"
+        disk-signature = 0xf3701301
+        align = 1M
+    }
+
+    partition boot {
+        partition-type = 0x0c
+        bootable = "true"
+        offset = 1M
+        image = "boot.vfat"
+    }
+
+    partition rootfs {
+        partition-type = 0x83
+        image = "rootfs.ext4"
+    }
+}

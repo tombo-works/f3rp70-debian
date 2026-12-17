@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Synchronize system clock from F3RP70 hardware RTC (64-bit time_t)
+DefaultDependencies=no
+After=systemd-modules-load.service systemd-udev-settle.service
+Before=chrony.service time-sync.target sysinit.target
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/f3rp70-rtc-sync
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

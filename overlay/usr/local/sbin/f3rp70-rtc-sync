@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# Synchronize system time from /dev/rtc0 via 64-bit time_t hwclock.
+# Needed both because f3rp70-rtc is loaded as a module (=m) after kernel boot
+# and because Linux 6.12 ARM32 CONFIG_RTC_HCTOSYS rejects post-2038 epochs.
+
+set -eu
+
+if [ ! -c /dev/rtc0 ]; then
+	echo "f3rp70-rtc-sync: /dev/rtc0 not present; skipping" >&2
+	exit 0
+fi
+
+if ! hwclock --rtc=/dev/rtc0 --utc --show >/dev/null 2>&1; then
+	echo "f3rp70-rtc-sync: /dev/rtc0 time unreadable (uninitialized battery?); skipping" >&2
+	exit 0
+fi
+
+hwclock --rtc=/dev/rtc0 --utc --hctosys
+echo "f3rp70-rtc-sync: system clock synchronized from /dev/rtc0 ($(date -u '+%Y-%m-%dT%H:%M:%SZ'))"

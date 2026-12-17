@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# eth1: DHCPv4 client default (compatible with Yokogawa F3RP70 convention).
+[Match]
+Name=eth1
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=ipv4

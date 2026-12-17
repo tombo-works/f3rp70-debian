@@ -1,0 +1,113 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# Manage read-only rootfs + tmpfs OverlayFS boot mode on Yokogawa F3RP70-2L.
+# Usage: f3rp70-overlay <status|enable|disable>
+
+set -eu
+
+usage() {
+	cat >&2 << 'EOF'
+Usage: f3rp70-overlay <status|enable|disable>
+
+Commands:
+  status   Show current rootfs mode, tmpfs usage, and SD boot flag state
+  enable   Create 'overlay' flag on boot SD partition 1 (takes effect next boot)
+  disable  Remove 'overlay' flag on boot SD partition 1 (takes effect next boot)
+EOF
+	exit 2
+}
+
+detect_boot_part1() {
+	root_dev=""
+	if [ -r /proc/cmdline ]; then
+		for arg in $(cat /proc/cmdline); do
+			case "$arg" in
+				root=/dev/mmcblk*p2)
+					root_dev="${arg#root=}"
+					;;
+			esac
+		done
+	fi
+	if [ -z "$root_dev" ]; then
+		root_dev="/dev/mmcblk0p2"
+	fi
+	printf '%s\n' "${root_dev%p2}p1"
+}
+
+require_root() {
+	if [ "$(id -u)" -ne 0 ]; then
+		echo "f3rp70-overlay: root privileges required (run with sudo)" >&2
+		exit 1
+	fi
+}
+
+with_boot_mount() {
+	action="$1"
+	part1="$(detect_boot_part1)"
+	if [ ! -b "$part1" ]; then
+		echo "f3rp70-overlay: boot partition not found: $part1" >&2
+		exit 1
+	fi
+
+	mnt="$(mktemp -d /tmp/f3rp70-boot.XXXXXX)"
+	cleanup() {
+		if mountpoint -q "$mnt" 2>/dev/null; then
+			umount "$mnt" || true
+		fi
+		rmdir "$mnt" 2>/dev/null || true
+	}
+	trap cleanup EXIT INT TERM
+
+	case "$action" in
+		check)
+			mount -o ro "$part1" "$mnt"
+			if [ -e "$mnt/overlay" ]; then
+				echo "present ($part1:/overlay)"
+			else
+				echo "absent ($part1:/overlay)"
+			fi
+			;;
+		enable)
+			mount -o rw "$part1" "$mnt"
+			printf 'overlay=1\n' > "$mnt/overlay"
+			sync
+			echo "OverlayFS mode enabled on $part1 (/overlay created). Reboot to apply."
+			;;
+		disable)
+			mount -o rw "$part1" "$mnt"
+			rm -f "$mnt/overlay"
+			sync
+			echo "OverlayFS mode disabled on $part1 (/overlay removed). Reboot to apply."
+			;;
+	esac
+}
+
+cmd="${1:-}"
+case "$cmd" in
+	status)
+		root_fs="$(findmnt -n -o FSTYPE / 2>/dev/null || echo unknown)"
+		echo "Current root filesystem : $root_fs"
+		if [ "$root_fs" = "overlay" ]; then
+			echo "Lower layer (/rootfs.ro): $(findmnt -n -o SOURCE,OPTIONS /rootfs.ro 2>/dev/null || echo unknown)"
+			echo "Upper layer (/rootfs.rw): $(df -h /rootfs.rw 2>/dev/null | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}')"
+		fi
+		if [ "$(id -u)" -eq 0 ]; then
+			echo "Boot flag (next boot)   : $(with_boot_mount check)"
+		else
+			echo "Boot flag (next boot)   : run with sudo to inspect $(detect_boot_part1)"
+		fi
+		;;
+	enable)
+		require_root
+		with_boot_mount enable
+		;;
+	disable)
+		require_root
+		with_boot_mount disable
+		;;
+	*)
+		usage
+		;;
+esac

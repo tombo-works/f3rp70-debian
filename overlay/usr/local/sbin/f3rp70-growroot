@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# Expand partition 2 and its ext4 filesystem to fill the SD card on first RW boot.
+# Skips automatically when booted in OverlayFS mode or already expanded.
+
+set -eu
+
+MARKER="/var/lib/f3rp70/root-expanded"
+
+if [ -f "$MARKER" ]; then
+	exit 0
+fi
+
+ROOT_FS="$(findmnt -n -o FSTYPE / 2>/dev/null || true)"
+if [ "$ROOT_FS" != "ext4" ]; then
+	echo "f3rp70-growroot: root filesystem is '$ROOT_FS' (not ext4); skipping"
+	exit 0
+fi
+
+ROOT_DEV="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+case "$ROOT_DEV" in
+	/dev/mmcblk[0-9]p[0-9])
+		DISK="${ROOT_DEV%p*}"
+		PART="${ROOT_DEV##*p}"
+		;;
+	*)
+		echo "f3rp70-growroot: unexpected root device '$ROOT_DEV'; skipping"
+		exit 0
+		;;
+esac
+
+rc=0
+growpart "$DISK" "$PART" || rc=$?
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+	echo "f3rp70-growroot: growpart $DISK $PART failed (rc=$rc)" >&2
+	exit "$rc"
+fi
+
+resize2fs "$ROOT_DEV"
+mkdir -p "$(dirname "$MARKER")"
+date -u '+%Y-%m-%dT%H:%M:%SZ' > "$MARKER"
+echo "f3rp70-growroot: expanded $ROOT_DEV"

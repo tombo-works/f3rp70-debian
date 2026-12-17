@@ -1,0 +1,3 @@
+# /etc/fstab for Yokogawa F3RP70-2L Debian 13 (trixie/armhf)
+# Partition 1 (FAT32 boot) is intentionally NOT mounted persistently to protect SD media.
+LABEL=F3RP70ROOT  /  ext4  defaults,noatime  0  1

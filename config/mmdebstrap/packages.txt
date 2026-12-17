@@ -1,0 +1,43 @@
+# Debian 13 (trixie / armhf) base package list for Yokogawa F3RP70-2L.
+# Blank lines and '#' comments are stripped by scripts/build-rootfs.sh.
+
+# Core init / system
+systemd
+systemd-sysv
+udev
+dbus
+kmod
+locales
+tzdata
+ca-certificates
+sudo
+util-linux
+util-linux-extra
+e2fsprogs
+dosfstools
+cloud-guest-utils
+bash-completion
+less
+procps
+nano
+vim-tiny
+
+# Networking / time / SSH
+systemd-resolved
+iproute2
+iputils-ping
+ethtool
+nftables
+wireguard-tools
+openssh-server
+chrony
+curl
+wget
+
+# Hardware / diagnostics
+gpiod
+i2c-tools
+mtd-utils
+file
+htop
+strace
