@@ -1,0 +1,73 @@
+# 開発者・ビルドガイド（`f3rp70-debian`）
+
+[English](for-developers.md) | 日本語
+
+本書では、`f3rp70-debian` イメージを root 権限・Docker なしでローカルビルド、カスタマイズ、および検証する手順を説明します。利用者向けの導入手順は [README.ja.md](../README.ja.md) を参照してください。
+
+## ホスト要件（Ubuntu 24.04 x86_64）
+
+```sh
+sudo apt install -y \
+  mmdebstrap genimage qemu-user-static uidmap fakeroot \
+  gcc-arm-linux-gnueabihf mtools dosfstools e2fsprogs fdisk kmod \
+  bc bison flex libssl-dev xz-utils curl git make patch shellcheck
+```
+
+> **注記（Ubuntu 24.04 AppArmor userns）:** `kernel.apparmor_restrict_unprivileged_userns=1` が有効な Ubuntu 24.04 環境（GitHub Actions の `ubuntu-24.04` ランナー含む）では、rootless `mmdebstrap` / `genimage` 実行前に以下で非特権 user namespace を許可してください：
+> ```sh
+> sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+> ```
+
+## イメージのビルド手順
+
+### 公開タグを使用する場合（`f3rp70-linux-bsp` `v0.1.0` 公開後）
+
+```sh
+make image
+```
+
+### ローカルチェックアウト・キャッシュを使用する場合（リリース前開発）
+
+```sh
+make image \
+  F3RP70_BSP_DIR=../f3rp70-linux-bsp \
+  LINUX_CIP_GIT_DIR=../br2-external-f3rp70/work/linux-cip \
+  RT_PATCH_LOCAL=../br2-external-f3rp70/work/dl/linux/patch-6.12.111-rt21.patch.xz
+```
+
+ビルド成果物は `out/` へ出力されます：
+- `out/f3rp70-debian-<version>-trixie-armhf-rt.img`
+- `out/f3rp70-debian-<version>-trixie-armhf-rt.img.sha256`
+
+## `PREEMPT_RT` の ON / OFF 切替
+
+- `PREEMPT_RT` ON（既定）: `make image F3RP70_RT=1`
+- `PREEMPT_RT` OFF: `make image F3RP70_RT=0`
+
+`F3RP70_RT` を切り替える際は先にカーネルを再ビルドしてください（`make clean && make image F3RP70_RT=0` または `make kernel F3RP70_RT=0`）。`build-rootfs.sh` と `build-image.sh` は不整合な成果物を自動で拒否します。
+
+カーネルビルドスクリプトは必須 `.config` 項目（`CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y` およびネットワーク機能）に加え、`drivers/f3rp70/` の `W=1 -Werror` と全 13 `.ko` の `intree: Y` を自動検証します。
+
+## ソース検証と Debian ミラーの注意点
+
+- すべての上流バージョン・URL・チェックサムは `config/versions.mk` で一元管理しています。`LINUX_CIP_SHA256` または `F3RP70_BSP_SHA256` が設定されている場合、`fetch-sources.sh` が展開前に SHA-256 を検証します（タグリリース時は双方を固定してください）。
+- `mmdebstrap` は既定の `DEBIAN_MIRROR`（`deb.debian.org`）から最新の `trixie` セキュリティ・ポイントリリース更新を導入します。特定時点へ厳密固定したい場合は `DEBIAN_MIRROR` / `DEBIAN_SEC_MIRROR`（例: `snapshot.debian.org`）を上書きしてください。
+
+## 内部 SD2（`/dev/mmcblk1`）からの起動
+
+第 1 パーティション上の `uEnv.txt` を編集し、以下へ変更します：
+
+```text
+boot_mmc=1
+```
+
+カーネル・DTB・`overlay` フラグ・`root=/dev/mmcblk1p2` のパスはすべて `boot_mmc` に自動追従し、`f3rp70-overlay` / `f3rp70-growroot` も `/proc/cmdline` と `findmnt` から起動 SD スロットを自動判定します。
+
+## 自動検証
+
+- `make check` は `sh -n`・`bash -n`・`shellcheck`・禁止ファイル/秘密情報スキャン・`git diff --check` を実行します。
+- `scripts/build-image.sh` は生成した FAT32（`mdir`）と ext4（`debugfs`）を自動検査し、以下を確認します：
+  - 第 1 パーティションの `uEnv.txt`・`zImage`・`zynq-f3rp70.dtb`
+  - `/usr/bin/sudo` の `04755`（`root:root`）、`/home/ert3` の `1000:1000` 所有権
+  - `/usr/local/sbin/f3rp70-*` ランタイムスクリプト、`/rootfs.{ro,rw}`、`/rootfs`、`/usr/lib/sysctl.d/50-default.conf`、`/etc/nsswitch.conf`（`resolve`/`myhostname`/`systemd`）、`sit.ko`、BSP の udev/modules-load/modprobe 設定、および全 13 本の F3RP70 `.ko` モジュール
+  - 事前生成 `/etc/ssh/ssh_host_*` 鍵が 0 件かつ横河プロプライエタリバイナリが 0 件であること

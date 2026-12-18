@@ -1,6 +1,8 @@
 # Developer & Build Guide (`f3rp70-debian`)
 
-This guide explains how to build, customize, and verify `f3rp70-debian` images locally without root privileges or Docker.
+English | [日本語](for-developers.ja.md)
+
+This guide explains how to build, customize, and verify `f3rp70-debian` images locally without root privileges or Docker. For end-user installation and usage, see [README.md](../README.md).
 
 ## Host Requirements (Ubuntu 24.04 x86_64)
 
@@ -10,6 +12,11 @@ sudo apt install -y \
   gcc-arm-linux-gnueabihf mtools dosfstools e2fsprogs fdisk kmod \
   bc bison flex libssl-dev xz-utils curl git make patch shellcheck
 ```
+
+> **Note (Ubuntu 24.04 AppArmor userns):** On Ubuntu 24.04 systems where `kernel.apparmor_restrict_unprivileged_userns=1` is active (including GitHub Actions `ubuntu-24.04` runners), allow unprivileged user namespaces before running rootless `mmdebstrap` / `genimage`:
+> ```sh
+> sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+> ```
 
 ## Building an Image
 

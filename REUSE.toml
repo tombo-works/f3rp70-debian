@@ -1,4 +1,7 @@
 version = 1
+SPDX-PackageName = "f3rp70-debian"
+SPDX-PackageSupplier = "Tombo Works"
+SPDX-PackageDownloadLocation = "https://github.com/tombo-works/f3rp70-debian"
 
 [[annotations]]
 path = [
@@ -6,12 +9,14 @@ path = [
     "VERSION",
     "CHANGELOG.md",
     "README.md",
-    "FOR_DEVELOPERS.md",
+    "README.ja.md",
     "REUSE.toml",
+    "docs/**",
     "config/mmdebstrap/packages.txt",
     "overlay/etc/hostname",
     "overlay/etc/hosts",
     "overlay/etc/fstab",
 ]
+precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Tombo Works"
 SPDX-License-Identifier = "Apache-2.0"

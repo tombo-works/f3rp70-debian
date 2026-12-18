@@ -1,12 +1,19 @@
 # Debian 13 (trixie/armhf) for Yokogawa F3RP70 (Y2038 Ready)
 
-Open-source **Debian 13 (`trixie`, `armhf`)** SD card image builder for the **Yokogawa e-RT3 F3RP70-2L** industrial PLC CPU module (Xilinx Zynq-7000 Dual Cortex-A9).
+[![CI](https://github.com/tombo-works/f3rp70-debian/actions/workflows/ci.yaml/badge.svg)](https://github.com/tombo-works/f3rp70-debian/actions/workflows/ci.yaml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
+English | [日本語](README.ja.md)
+
+Open-source **Debian 13 (`trixie`, `armhf`)** evaluation and reference SD card image builder for the **Yokogawa e-RT3 F3RP70-2L** industrial PLC CPU module (Xilinx Zynq-7000 Dual 32-bit ARM Cortex-A9 @ 866 MHz).
+
+This repository serves as a community reference implementation for evaluating [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) (CIP Linux 6.12 `PREEMPT_RT` + 64-bit `time_t`) in a standard Linux userspace. **For commercial deployments requiring manufacturer support or warranty, please use Yokogawa Electric Corporation's official OS and support services.**
 
 Key highlights:
 
 - **[CIP Linux](https://www.cip-project.org/) 6.12 LTS (`PREEMPT_RT`)**: Built on the Civil Infrastructure Platform long-term support Linux 6.12 kernel with real-time preemption enabled by default (and an option for non-RT builds).
-- **Yokogawa FA-M3 module support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/pojiro/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, exposing `/dev/m3*` (`0666`).
-- **Year 2038 (Y2038) ready (`t64`)**: Debian 13 `trixie` `armhf` transitions the entire archive (including `glibc` and `libstdc++6`) to 64-bit `time_t`, paired with `f3rp70-rtc` (1970–2069 UTC), `f3rp70-rtc-sync.service`, and `chrony` `rtcsync`.
+- **Yokogawa FA-M3 module support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, exposing `/dev/m3*` (`0666`).
+- **Year 2038 (Y2038) ready (`t64`)**: Debian 13 `trixie` `armhf` transitions the entire archive (including `glibc` and `libstdc++6`) to 64-bit `time_t`, paired with `f3rp70-rtc` (1970–2069 UTC), `f3rp70-rtc-sync.service`, and `chrony` `rtcsync`. See [docs/y2038.md](docs/y2038.md).
 - **Non-destructive SD boot & Read-Only OverlayFS mode**: Leaves the factory QSPI U-Boot untouched. Boot normally in read-write mode to install packages, then switch to read-only ext4 + `tmpfs` OverlayFS protection with `sudo f3rp70-overlay enable`.
 - **Rootless & Docker-free builds**: Reproducibly assembled with `mmdebstrap --mode=unshare` and `genimage`.
 
@@ -29,20 +36,21 @@ Key highlights:
 
 ## Getting Started
 
-1. Write the generated image to an SD card (full-size SD card recommended; 4 GiB+):
+1. Download the `.img.xz` image (and verify `SHA256SUMS`) from [GitHub Releases](https://github.com/tombo-works/f3rp70-debian/releases), or build locally (see [docs/for-developers.md](docs/for-developers.md)).
+2. Write the image to a **full-size SD card** (4 GiB or larger recommended):
    ```sh
-   sudo dd if=out/f3rp70-debian-0.1.0-dev-trixie-armhf-rt.img of=/dev/sdX bs=4M status=progress conv=fsync
+   xzcat f3rp70-debian-<version>-trixie-armhf-rt.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    ```
-2. Insert the SD card into the **front SD1 slot** and power on F3RP70-2L.
-3. On first boot, the image automatically:
+3. Insert the SD card into the **front SD1 slot** and power on F3RP70-2L.
+4. On first boot, the image automatically:
    - Expands partition 2 (`ext4`) to fill the SD card (`f3rp70-growroot.service`)
    - Generates unique SSH host keys (`f3rp70-firstboot-ssh-keys.service`)
    - Loads all 12 FA-M3 drivers and synchronizes system time from `/dev/rtc0` (`f3rp70-rtc-sync.service`)
-4. Connect via serial console (`115200 8N1`) or SSH (`ssh ert3@192.168.3.72`):
+5. Connect via serial console (`115200 8N1`) or SSH (`ssh ert3@192.168.3.72`):
    - User: `ert3` / password `user_ert3` (`sudo` enabled, SSH allowed)
    - Root: `root` / password `root_ert3` (serial console only; direct SSH root login is disabled)
 
-> **Security Warning:** Change both `ert3` and `root` default passwords (`passwd` / `sudo passwd root`) immediately after first login before connecting the PLC to any production network.
+> **Security Warning:** Change both `ert3` and `root` default passwords (`passwd` / `sudo passwd root`) immediately after first login before connecting the PLC to any network.
 
 ## Networking
 
@@ -55,7 +63,7 @@ Edit those files and run `sudo systemctl restart systemd-networkd` to customize 
 
 ## Read-Only Root + OverlayFS Protection
 
-By default, the image boots in normal read-write (`ext4`) mode so you can run `apt update && apt install ...` and deploy applications. Before field deployment, protect the SD card from unexpected power loss using OverlayFS:
+By default, the image boots in normal read-write (`ext4`, `noatime`) mode so you can run `apt update && apt install ...` and deploy applications. Before continuous operation, protect the SD card from unexpected power loss using OverlayFS:
 
 ```sh
 sudo f3rp70-overlay enable
@@ -68,24 +76,35 @@ sudo reboot
 - Return to read-write mode for maintenance with `sudo f3rp70-overlay disable && sudo reboot` (or remove the `overlay` file from partition 1 on any PC).
 - Store persistent operational data on a separate medium (e.g. internal SD2 `/dev/mmcblk1`) when running in OverlayFS mode.
 
-## Using Yokogawa's `libm3.so`
+## FA-M3 Modules & Using Yokogawa's `libm3.so`
 
 Proprietary Yokogawa binaries (`libm3.so.1.0.2`, `libert3dgc.so`, `ert3dgsd`, etc.) are **not** included in this image. If you own a licensed F3RP70 installation and need `libm3.so`:
 
 1. Copy `libm3.so.1.0.2` to `/usr/local/lib/libm3.so.1.0.2` (mode `0755`).
-2. Run `sudo ldconfig` (this creates `/usr/local/lib/libm3.so.1` and refreshes the linker cache).
-3. Unmodified `libm3.so.1.0.2` has zero `time_t`/`stat` dependencies and works directly from Debian 13 `t64` (64-bit `time_t`) applications past 2038.
+2. Run `sudo ldconfig` (creates `/usr/local/lib/libm3.so.1` and refreshes the linker cache).
+3. Unmodified `libm3.so.1.0.2` works directly from Debian 13 `t64` (64-bit `time_t`) applications past 2038.
 
-## Building & Customizing
+For the full `/dev/m3*` device table, `systemd` service startup ordering (`After=systemd-modules-load.service systemd-udev-settle.service`), and `gcc -lm3` build examples, see [docs/libm3-compatibility.md](docs/libm3-compatibility.md).
 
-See [FOR_DEVELOPERS.md](FOR_DEVELOPERS.md) for host dependencies, local build commands, switching `PREEMPT_RT` ON/OFF, and boot SD slot customization.
+## Documentation
+
+- [docs/libm3-compatibility.md](docs/libm3-compatibility.md) — `/dev/m3*` devices, `libm3.so` setup, and `systemd` unit ordering
+- [docs/y2038.md](docs/y2038.md) — Debian 13 `t64` (64-bit `time_t`), RTC sync, and application guidelines
+- [docs/for-developers.md](docs/for-developers.md) — Host dependencies, rootless local builds, `PREEMPT_RT` ON/OFF, and SD2 boot
 
 ## Limitations
 
-- Verified target hardware is **F3RP70-2L** (`zynq-f3rp70.dtb`); other variants such as `F3RP70-1R` are unverified.
-- Internal GPIO / I2C / SPI have no external user pin header (use FA-M3 I/O modules via `/dev/m3io`; avoid unintended writes to `/dev/i2c-1`).
-- Factory QSPI U-Boot is never modified. Full-size SD cards are recommended for long-term reliability.
+- **Verified hardware**: Verified on **F3RP70-2L** (`zynq-f3rp70.dtb`); other variants such as `F3RP70-1R` are unverified.
+- **Internal buses only**: Internal GPIO / I2C / SPI have no external user pin header (use FA-M3 I/O modules via `/dev/m3io`; avoid unintended writes to `/dev/i2c-1`; `SPI0` / `spi1.0` is unbound by default).
+- **Factory QSPI U-Boot & SD cards**: Factory QSPI U-Boot is never modified. Full-size SD cards (and OverlayFS protection during field operation) are recommended for long-term reliability.
+- **Non-RT verification scope**: Non-RT (`F3RP70_RT=0`) kernel builds are verified via cross-compilation; hardware boot verification has been performed with `PREEMPT_RT` enabled.
 
 ## License
 
-Build scripts, configuration files, and runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), `REUSE.toml`, and `LICENSES/`).
+Build scripts, configuration files, and runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), [REUSE.toml](REUSE.toml), and `LICENSES/`). Corresponding source archives for published `.img.xz` release binaries are provided alongside the image on GitHub Releases.
+
+## Disclaimer & Trademarks
+
+- This is an independent, unofficial open-source project maintained by Tombo Works and is **not** affiliated with, endorsed by, sponsored by, or supported by Yokogawa Electric Corporation. Please do not contact Yokogawa Electric Corporation for support regarding this project.
+- This software and documentation are provided "AS IS", without warranty of any kind, express or implied. Users are solely responsible for validating suitability and safety before deploying on physical equipment.
+- "Yokogawa", "FA-M3", and "e-RT3" are trademarks or registered trademarks of Yokogawa Electric Corporation. "Linux" is the registered trademark of Linus Torvalds. "Debian" is the registered trademark of Software in the Public Interest, Inc. Other company and product names mentioned are trademarks or registered trademarks of their respective owners.
