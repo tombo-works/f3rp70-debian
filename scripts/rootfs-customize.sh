@@ -76,7 +76,8 @@ chroot "$TARGET" systemctl enable \
 	chrony.service \
 	f3rp70-rtc-sync.service \
 	f3rp70-firstboot-ssh-keys.service \
-	f3rp70-growroot.service
+	f3rp70-growroot.service \
+	f3rp70-root-noatime.service
 
 # Point /etc/resolv.conf to systemd-resolved stub
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$TARGET/etc/resolv.conf"

@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Remount read-write ext4 root filesystem with noatime
+After=local-fs.target
+ConditionPathIsReadWrite=/
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if [ "$(/usr/bin/findmnt -n -o FSTYPE /)" = "ext4" ]; then exec /usr/bin/mount -o remount,noatime /; fi'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
