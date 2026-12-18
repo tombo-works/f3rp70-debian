@@ -6,6 +6,8 @@
 LINUX_CIP_TAG       ?= v6.12.111-cip32
 LINUX_CIP_COMMIT    ?= f721d8d6df5972522a35438cf356d6a41836aff1
 LINUX_CIP_URL       ?= https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git/snapshot/linux-cip-$(LINUX_CIP_TAG).tar.gz
+# Optional SHA-256 for URL downloads (pin on release; local LINUX_CIP_GIT_DIR verifies LINUX_CIP_COMMIT)
+LINUX_CIP_SHA256    ?=
 
 RT_PATCH_FILE       ?= patch-6.12.111-rt21.patch.xz
 RT_PATCH_URL        ?= https://cdn.kernel.org/pub/linux/kernel/projects/rt/6.12/older/$(RT_PATCH_FILE)
@@ -13,6 +15,8 @@ RT_PATCH_SHA256     ?= 8b9b7b59f0372e1e70b5fd99729765d335928ef0a0196fb1e869afc45
 
 F3RP70_BSP_VERSION  ?= 0.1.0
 F3RP70_BSP_URL      ?= https://github.com/pojiro/f3rp70-linux-bsp/archive/refs/tags/v$(F3RP70_BSP_VERSION).tar.gz
+# Optional SHA-256 for published BSP release tarball (pin when v$(F3RP70_BSP_VERSION) is tagged)
+F3RP70_BSP_SHA256   ?=
 F3RP70_BSP_DIR      ?=
 
 DEBIAN_SUITE        ?= trixie

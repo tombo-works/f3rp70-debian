@@ -11,9 +11,10 @@ BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/build}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/out}"
 ARTDIR="$BUILD_DIR/artifacts"
 
-: "${BOOT_SIZE_MB:=100}"
-: "${ROOTFS_SIZE_MB:=1536}"
-: "${F3RP70_RT:=1}"
+# shellcheck source=common.sh
+source "$ROOT_DIR/scripts/common.sh"
+load_versions "$ROOT_DIR/config/versions.mk"
+verify_rt_consistency "$ARTDIR" "$F3RP70_RT"
 
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 KREL="$(tr -d '[:space:]' < "$ARTDIR/kernelrelease")"
@@ -45,6 +46,7 @@ sed \
 	"$ROOT_DIR/config/genimage.cfg.in" > "$GEN_CFG"
 
 echo "[image] extracting rootfs.tar and running genimage inside user namespace (rootless)"
+# shellcheck disable=SC2016
 unshare --user --map-root-user --map-auto -- /bin/bash -euo pipefail -c '
 	trap '\''rm -rf "$2" "$3"'\'' EXIT
 	tar --numeric-owner --exclude="./dev/*" -xf "$1" -C "$2"
@@ -99,6 +101,8 @@ for p in \
 	/usr/sbin/chronyd \
 	/usr/sbin/sshd \
 	/usr/sbin/nft \
+	/usr/lib/sysctl.d/50-default.conf \
+	/lib/modules/${KREL}/kernel/net/ipv6/sit.ko \
 	/etc/udev/rules.d/99-f3rp70.rules \
 	/etc/modules-load.d/f3rp70.conf \
 	/etc/modprobe.d/f3rp70.conf \
@@ -130,6 +134,16 @@ MOD_LIST="$(/sbin/debugfs -R "ls /lib/modules/${KREL}/kernel/drivers/f3rp70" "$R
 for drv in f3rp70-syshw f3rp70-sram f3rp70-rtc f3rp70-bus f3rp70-m3sysctl f3rp70-m3io f3rp70-m3cpu f3rp70-m3ras f3rp70-m3dev f3rp70-m3wdt f3rp70-m3mcom f3rp70-m3flnet f3rp70-phy-dump; do
 	echo "$MOD_LIST" | grep -q "$drv" || { echo "[image] ERROR: missing module dir $drv in rootfs.ext4" >&2; exit 1; }
 done
+
+# 7. Verify NSS modules configured in /etc/nsswitch.conf and no duplicate root LABEL in /etc/fstab
+NSSWITCH="$(/sbin/debugfs -R "cat /etc/nsswitch.conf" "$ROOT_EXT4" 2>/dev/null)"
+for mod in resolve myhostname systemd; do
+	echo "$NSSWITCH" | grep -qw "$mod" || { echo "[image] ERROR: missing NSS module '$mod' in /etc/nsswitch.conf" >&2; exit 1; }
+done
+if /sbin/debugfs -R "cat /etc/fstab" "$ROOT_EXT4" 2>/dev/null | grep -Eq '^[[:space:]]*LABEL=F3RP70ROOT'; then
+	echo "[image] ERROR: /etc/fstab must not mount / via LABEL=F3RP70ROOT" >&2
+	exit 1
+fi
 
 (cd "$OUT_DIR" && sha256sum "$IMAGE_NAME" > "${IMAGE_NAME}.sha256")
 rm -f "$BOOT_VFAT" "$ROOT_EXT4"

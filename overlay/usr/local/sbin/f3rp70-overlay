@@ -21,8 +21,9 @@ EOF
 
 detect_boot_part1() {
 	root_dev=""
-	if [ -r /proc/cmdline ]; then
-		for arg in $(cat /proc/cmdline); do
+	if [ -r /proc/cmdline ] && IFS= read -r cmdline < /proc/cmdline; then
+		# shellcheck disable=SC2086
+		for arg in $cmdline; do
 			case "$arg" in
 				root=/dev/mmcblk*p2)
 					root_dev="${arg#root=}"

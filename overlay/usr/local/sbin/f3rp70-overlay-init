@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Tombo Works
 # SPDX-License-Identifier: Apache-2.0
 #
-# Clean-room PID 1 init wrapper for read-only ext4 root + tmpfs OverlayFS mode.
+# PID 1 init wrapper for read-only ext4 root + tmpfs OverlayFS mode.
 # Invoked by U-Boot when the 'overlay' flag file is present on SD partition 1:
 #   root=/dev/mmcblkXp2 ro ... overlayroot=tmpfs overlayroot_size=256M init=/usr/local/sbin/f3rp70-overlay-init
 
@@ -27,8 +27,9 @@ mountpoint -q /dev  || mount -t devtmpfs devtmpfs /dev || fallback_init "mount /
 
 # Parse optional overlayroot_size=<SIZE> from kernel command line (default 256M)
 TMPFS_SIZE="256M"
-if [ -r /proc/cmdline ]; then
-	for arg in $(cat /proc/cmdline); do
+if [ -r /proc/cmdline ] && IFS= read -r cmdline < /proc/cmdline; then
+	# shellcheck disable=SC2086
+	for arg in $cmdline; do
 		case "$arg" in
 			overlayroot_size=*)
 				val="${arg#overlayroot_size=}"
@@ -55,14 +56,6 @@ mkdir -p /rootfs.rw/upper /rootfs.rw/work \
 mount -t overlay overlay \
 	-o lowerdir=/,upperdir=/rootfs.rw/upper,workdir=/rootfs.rw/work /rootfs \
 	|| fallback_init "mount overlay failed" "$@"
-
-# Adjust RAM-only /etc/fstab so systemd-remount-fs / fsck do not try to remount
-# the read-only ext4 lower layer as rw on top of the overlay root.
-if [ -f /rootfs/etc/fstab ]; then
-	sed -E 's|^([^#[:space:]]+[[:space:]]+/[[:space:]]+ext4[[:space:]].*)$|# [overlay-mode] \1|' \
-		/rootfs/etc/fstab > /rootfs/etc/fstab.overlay.tmp \
-		&& mv /rootfs/etc/fstab.overlay.tmp /rootfs/etc/fstab
-fi
 
 # Move virtual filesystems and upper layer into the new root before pivot_root
 mount --move /rootfs.rw /rootfs/rootfs.rw || fallback_init "move /rootfs.rw failed" "$@"

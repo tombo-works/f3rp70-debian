@@ -7,6 +7,11 @@ systemd-sysv
 udev
 dbus
 kmod
+linux-sysctl-defaults
+libpam-systemd
+libnss-systemd
+ncurses-term
+apt-utils
 locales
 tzdata
 ca-certificates
@@ -24,6 +29,8 @@ vim-tiny
 
 # Networking / time / SSH
 systemd-resolved
+libnss-resolve
+libnss-myhostname
 iproute2
 iputils-ping
 ethtool

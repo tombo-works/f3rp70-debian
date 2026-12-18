@@ -88,4 +88,4 @@ See [FOR_DEVELOPERS.md](FOR_DEVELOPERS.md) for host dependencies, local build co
 
 ## License
 
-Build scripts, configuration files, and clean-room runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), `REUSE.toml`, and `LICENSES/`).
+Build scripts, configuration files, and runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), `REUSE.toml`, and `LICENSES/`).

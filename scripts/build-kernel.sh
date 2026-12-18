@@ -11,11 +11,12 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DL_DIR="${DL_DIR:-$ROOT_DIR/dl}"
 BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/build}"
 
-: "${LINUX_CIP_TAG:=v6.12.111-cip32}"
-: "${RT_PATCH_FILE:=patch-6.12.111-rt21.patch.xz}"
+# shellcheck source=common.sh
+source "$ROOT_DIR/scripts/common.sh"
+load_versions "$ROOT_DIR/config/versions.mk"
+
 : "${F3RP70_BSP_DIR:=$BUILD_DIR/f3rp70-bsp}"
-: "${F3RP70_RT:=1}"
-: "${CROSS_COMPILE:=arm-linux-gnueabihf-}"
+abspath_if_set F3RP70_BSP_DIR
 : "${JOBS:=$(nproc)}"
 
 KWORK="$BUILD_DIR/linux-src"
@@ -85,6 +86,7 @@ REQUIRED_CFG=(
 	'CONFIG_OVERLAY_FS=y'
 	'CONFIG_EXT4_FS=y'
 	'CONFIG_VFAT_FS=y'
+	'CONFIG_IPV6_SIT=m'
 	'CONFIG_TUN=y'
 	'CONFIG_WIREGUARD=y'
 	'CONFIG_VLAN_8021Q=y'
@@ -170,6 +172,12 @@ if [ "$KO_COUNT" -ne 13 ]; then
 	exit 1
 fi
 echo "[kernel] verified 13/13 F3RP70 modules intree=Y"
+
+if [ ! -f "$MODSTAGE/lib/modules/$KREL/kernel/net/ipv6/sit.ko" ]; then
+	echo "[kernel] ERROR: expected modular sit.ko not found" >&2
+	exit 1
+fi
+echo "[kernel] verified sit.ko built as module (sit0@NONE hidden by default)"
 
 cp "$KOUT/arch/arm/boot/zImage" "$ARTDIR/zImage"
 cp "$KOUT/arch/arm/boot/dts/xilinx/zynq-f3rp70.dtb" "$ARTDIR/zynq-f3rp70.dtb"

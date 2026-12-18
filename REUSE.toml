@@ -15,22 +15,3 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Tombo Works"
 SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "config/kernel/**"
-SPDX-FileCopyrightText = "2026 Tombo Works"
-SPDX-License-Identifier = "GPL-2.0-only"
-
-[[annotations]]
-path = [
-    "Makefile",
-    "config/versions.mk",
-    "config/genimage.cfg.in",
-    "boot/uEnv.txt",
-    "overlay/etc/**",
-    "overlay/usr/**",
-    "scripts/**",
-    ".github/**",
-]
-SPDX-FileCopyrightText = "2026 Tombo Works"
-SPDX-License-Identifier = "Apache-2.0"
