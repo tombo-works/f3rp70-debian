@@ -6,7 +6,22 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      collect_deb_sources:
+        description: "Collect corresponding Debian deb-src archives (GPL release bundle)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   checks:
@@ -14,8 +29,114 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          expected="v${version}"
+          if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match VERSION (${expected})" >&2
+            exit 1
+          fi
+
       - name: Run static checks
         run: ./scripts/check-static.sh
 
       - name: REUSE license compliance check
         uses: fsfe/reuse-action@v5
+
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space for kernel, rootfs, and GPL source bundles
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+
+      - uses: actions/checkout@v4
+
+      - name: Allow unprivileged user namespaces on Ubuntu 24.04 runner
+        run: |
+          # Ubuntu 24.04 GitHub runners enable apparmor_restrict_unprivileged_userns=1 by default,
+          # which blocks rootless mmdebstrap --mode=unshare and unshare + genimage.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc \
+            binfmt-support \
+            bison \
+            ca-certificates \
+            curl \
+            device-tree-compiler \
+            dosfstools \
+            dpkg-dev \
+            e2fsprogs \
+            fdisk \
+            flex \
+            gcc-arm-linux-gnueabihf \
+            genimage \
+            libelf-dev \
+            libssl-dev \
+            make \
+            mmdebstrap \
+            mtools \
+            qemu-user-static \
+            u-boot-tools \
+            uidmap \
+            xz-utils
+
+      - name: Build Debian 13 SD image (rootless)
+        run: make image
+
+      - name: Assemble release assets and GPL corresponding sources
+        env:
+          COLLECT_DEB_SOURCES: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.collect_deb_sources == true) && '1' || '0' }}
+        run: make release-assets
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: f3rp70-debian-release-assets
+          path: out/release/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: f3rp70-debian-release-assets
+          path: out/release
+
+      - name: Verify SHA256SUMS and GPL corresponding source archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd out/release
+          ls -lh
+          sha256sum -c SHA256SUMS
+          shopt -s nullglob
+          img_xz=(f3rp70-debian-*.img.xz)
+          manifests=(f3rp70-debian-*.packages.manifest)
+          kb_src=(f3rp70-debian-*-kernel-and-bsp-sources.tar.xz)
+          deb_src=(f3rp70-debian-*-trixie-deb-sources*.tar)
+          test "${#img_xz[@]}" -eq 1
+          test "${#manifests[@]}" -eq 1
+          test "${#kb_src[@]}" -eq 1
+          test "${#deb_src[@]}" -ge 1
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/release/*
+          fail_on_unmatched_files: true

@@ -146,6 +146,23 @@ if /sbin/debugfs -R "cat /etc/fstab" "$ROOT_EXT4" 2>/dev/null | grep -Eq '^[[:sp
 	exit 1
 fi
 
+# 8. Verify GPL/license copyright files are preserved inside the rootfs
+for lic_path in \
+	/usr/share/common-licenses/GPL-2 \
+	/usr/share/common-licenses/GPL-3 \
+	/usr/share/doc/base-files/copyright \
+	/usr/share/doc/libc6/copyright; do
+	if ! debugfs_stat "$lic_path" | grep -q '^Inode:'; then
+		echo "[image] ERROR: missing license/copyright file in rootfs.ext4: $lic_path" >&2
+		exit 1
+	fi
+done
+DOC_COUNT="$(/sbin/debugfs -R "ls -p /usr/share/doc" "$ROOT_EXT4" 2>/dev/null | grep -c '^/[0-9]' || true)"
+if [ "$DOC_COUNT" -lt 50 ]; then
+	echo "[image] ERROR: unexpected low entry count in /usr/share/doc ($DOC_COUNT < 50)" >&2
+	exit 1
+fi
+
 (cd "$OUT_DIR" && sha256sum "$IMAGE_NAME" > "${IMAGE_NAME}.sha256")
 rm -f "$BOOT_VFAT" "$ROOT_EXT4"
 

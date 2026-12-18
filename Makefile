@@ -13,7 +13,7 @@ export DEBIAN_KEYRING_DEB DEBIAN_KEYRING_URL DEBIAN_KEYRING_SHA256
 export F3RP70_RT CROSS_COMPILE ROOTFS_SIZE_MB BOOT_SIZE_MB
 export LINUX_CIP_GIT_DIR RT_PATCH_LOCAL
 
-.PHONY: all fetch kernel rootfs image check clean help
+.PHONY: all fetch kernel rootfs image release-assets check clean help
 
 all: image
 
@@ -22,15 +22,17 @@ help:
 	@echo "  make fetch   - Fetch and verify linux-cip, RT patch, and f3rp70-linux-bsp"
 	@echo "  make kernel  - Build CIP Linux 6.12 zImage, DTB, 12+1 (=m) modules, and f3rp70-phy-dump"
 	@echo "  make rootfs  - Build Debian 13 (trixie/armhf) rootfs.tar via rootless mmdebstrap"
-	@echo "  make image   - Assemble and verify MBR SD image via rootless genimage"
-	@echo "  make check   - Run static shell/cleanliness checks"
-	@echo "  make clean   - Remove build/ and out/ (keeps dl/ cache)"
+	@echo "  make image          - Assemble and verify MBR SD image via rootless genimage"
+	@echo "  make release-assets - Build .img.xz, manifest, GPL source archives, and SHA256SUMS"
+	@echo "  make check          - Run static shell/cleanliness checks"
+	@echo "  make clean          - Remove build/ and out/ (keeps dl/ cache)"
 	@echo ""
 	@echo "Key variables:"
 	@echo "  F3RP70_RT=1|0                Enable/disable PREEMPT_RT (default: 1)"
 	@echo "  F3RP70_BSP_DIR=/path/to/bsp  Use local f3rp70-linux-bsp checkout"
 	@echo "  LINUX_CIP_GIT_DIR=/path      Archive linux-cip from local git clone"
 	@echo "  RT_PATCH_LOCAL=/path/to.xz   Use local PREEMPT_RT patch cache"
+	@echo "  COLLECT_DEB_SOURCES=1|0      Include Debian deb-src archive(s) (default: 1)"
 
 fetch:
 	./scripts/fetch-sources.sh
@@ -46,6 +48,9 @@ rootfs:
 image:
 	@test -f build/artifacts/rootfs.tar || $(MAKE) rootfs
 	./scripts/build-image.sh
+
+release-assets:
+	./scripts/build-release-assets.sh
 
 check:
 	./scripts/check-static.sh

@@ -23,6 +23,7 @@ BASH_SCRIPTS=(
 	scripts/build-rootfs.sh
 	scripts/rootfs-customize.sh
 	scripts/build-image.sh
+	scripts/build-release-assets.sh
 	scripts/check-static.sh
 )
 
