@@ -46,6 +46,7 @@ Key highlights:
    - Expands partition 2 (`ext4`) to fill the SD card (`f3rp70-growroot.service`)
    - Generates unique SSH host keys (`f3rp70-firstboot-ssh-keys.service`)
    - Loads all 12 FA-M3 drivers and synchronizes system time from `/dev/rtc0` (`f3rp70-rtc-sync.service`)
+   - Turns on the front `OS` LED once boot completes and turns it off on shutdown (`f3rp70-os-led.service`)
 5. Connect via serial console (`115200 8N1`) or SSH (`ssh ert3@192.168.3.72`):
    - User: `ert3` / password `user_ert3` (`sudo` enabled, SSH allowed)
    - Root: `root` / password `root_ert3` (serial console only; direct SSH root login is disabled)

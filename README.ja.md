@@ -46,6 +46,7 @@
    - 第 2 パーティション（`ext4`）を SD 容量全体へ自動拡張（`f3rp70-growroot.service`）
    - 固有 SSH ホスト鍵の生成（`f3rp70-firstboot-ssh-keys.service`）
    - FA-M3 ドライバ 12 本のロードと `/dev/rtc0` からのシステム時刻同期（`f3rp70-rtc-sync.service`）
+   - OS 起動完了時に前面 `OS` LED を点灯し、シャットダウン時に消灯（`f3rp70-os-led.service`）
 5. シリアルコンソール（`115200 8N1`）または SSH（`ssh ert3@192.168.3.72`）でログインします：
    - 一般ユーザー: `ert3` / パスワード `user_ert3`（`sudo` 付与・SSH 可）
    - root: `root` / パスワード `root_ert3`（シリアルコンソール専用・SSH 直接ログイン無効）

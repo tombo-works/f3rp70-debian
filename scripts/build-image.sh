@@ -109,6 +109,8 @@ for p in \
 	/etc/systemd/network/10-eth0.network \
 	/etc/systemd/network/20-eth1.network \
 	/etc/systemd/system/f3rp70-root-noatime.service \
+	/etc/systemd/system/f3rp70-os-led.service \
+	/etc/systemd/system/multi-user.target.wants/f3rp70-os-led.service \
 	/rootfs.ro /rootfs.rw /rootfs; do
 	if ! debugfs_stat "$p" | grep -q '^Inode:'; then
 		echo "[image] ERROR: missing path in rootfs.ext4: $p" >&2

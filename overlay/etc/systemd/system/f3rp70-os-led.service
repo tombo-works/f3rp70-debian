@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Turn on F3RP70 OS status LED after boot and turn off on shutdown
+After=basic.target systemd-modules-load.service systemd-udev-settle.service systemd-user-sessions.service
+Wants=systemd-udev-settle.service
+ConditionPathExists=/sys/class/leds/48002000.m3sysctl::os/brightness
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'printf 1 > /sys/class/leds/48002000.m3sysctl::os/brightness'
+ExecStop=/bin/sh -c 'printf 0 > /sys/class/leds/48002000.m3sysctl::os/brightness'
+
+[Install]
+WantedBy=multi-user.target
