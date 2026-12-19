@@ -27,7 +27,9 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verify tag matches VERSION
         if: startsWith(github.ref, 'refs/tags/v')
@@ -43,7 +45,7 @@ jobs:
         run: ./scripts/check-static.sh
 
       - name: REUSE license compliance check
-        uses: fsfe/reuse-action@v6
+        uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
 
   build:
     needs: checks
@@ -56,7 +58,9 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
           df -h
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Allow unprivileged user namespaces on Ubuntu 24.04 runner
         run: |
@@ -100,7 +104,7 @@ jobs:
         run: make release-assets
 
       - name: Upload release assets
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: f3rp70-debian-release-assets
           path: out/release/*
@@ -114,13 +118,16 @@ jobs:
       contents: write
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: f3rp70-debian-release-assets
           path: out/release
 
-      - name: Verify SHA256SUMS and GPL corresponding source archives
+      - name: Verify SHA256SUMS, GPL sources, and upload to GitHub Release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           cd out/release
@@ -135,10 +142,17 @@ jobs:
           test "${#manifests[@]}" -eq 1
           test "${#kb_src[@]}" -eq 1
           test "${#deb_src[@]}" -ge 1
-
-      - name: Upload assets to GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          files: out/release/*
-          fail_on_unmatched_files: true
+          assets=(*)
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --clobber "${assets[@]}"
+          else
+            extra_args=()
+            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+              extra_args+=(--prerelease)
+            fi
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes \
+              "${extra_args[@]}" \
+              "${assets[@]}"
+          fi
