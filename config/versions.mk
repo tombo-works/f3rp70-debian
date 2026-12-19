@@ -13,7 +13,7 @@ RT_PATCH_FILE       ?= patch-6.12.111-rt21.patch.xz
 RT_PATCH_URL        ?= https://cdn.kernel.org/pub/linux/kernel/projects/rt/6.12/older/$(RT_PATCH_FILE)
 RT_PATCH_SHA256     ?= 8b9b7b59f0372e1e70b5fd99729765d335928ef0a0196fb1e869afc45fc69b55
 
-F3RP70_BSP_VERSION  ?= 0.1.0-rc.1
+F3RP70_BSP_VERSION  ?= 0.1.0-rc.2
 F3RP70_BSP_URL      ?= https://github.com/tombo-works/f3rp70-linux-bsp/archive/refs/tags/v$(F3RP70_BSP_VERSION).tar.gz
 # Optional SHA-256 for published BSP release tarball (pin when v$(F3RP70_BSP_VERSION) is tagged)
 F3RP70_BSP_SHA256   ?=
