@@ -67,11 +67,15 @@ jobs:
           # Ubuntu 24.04 GitHub runners enable apparmor_restrict_unprivileged_userns=1 by default,
           # which blocks rootless mmdebstrap --mode=unshare and unshare + genimage.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if ! grep -q "^${USER}:" /etc/subuid 2>/dev/null || ! grep -q "^${USER}:" /etc/subgid 2>/dev/null; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "${USER}"
+          fi
 
       - name: Install host build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            arch-test \
             bc \
             binfmt-support \
             bison \
@@ -85,6 +89,8 @@ jobs:
             flex \
             gcc-arm-linux-gnueabihf \
             genimage \
+            kmod \
+            libc6-dev-armhf-cross \
             libelf-dev \
             libssl-dev \
             make \
@@ -94,6 +100,16 @@ jobs:
             u-boot-tools \
             uidmap \
             xz-utils
+
+      - name: Verify cross-compile, binfmt_misc, and userns prerequisites
+        run: |
+          arch-test armhf
+          tmp_smoke="$(mktemp /tmp/armhf-smoke.XXXXXX)"
+          trap 'rm -f "$tmp_smoke"' EXIT
+          printf '#include <errno.h>\nint main(void){return errno;}\n' \
+            | arm-linux-gnueabihf-gcc -x c -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard \
+              -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 - -o "$tmp_smoke"
+          unshare --user --map-root-user --map-auto true
 
       - name: Build Debian 13 SD image (rootless)
         run: make image

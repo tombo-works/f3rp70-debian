@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.0-rc.2
+
+- CI: install `libc6-dev-armhf-cross`, `arch-test`, and `kmod` explicitly under `--no-install-recommends`, ensure `/etc/subuid`/`/etc/subgid` mapping, and add a pre-build smoke check for `arch-test armhf`, `arm-linux-gnueabihf-gcc` (`time64`), and `unshare`.
+
 ## v0.1.0-rc.1
 
 - Initial rootless `mmdebstrap` + `genimage` builder for Debian 13 (`trixie`, `armhf`, 64-bit `time_t` `t64`) on Yokogawa F3RP70-2L.
