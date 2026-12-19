@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0
+## v0.1.0-rc.1
 
 - Initial rootless `mmdebstrap` + `genimage` builder for Debian 13 (`trixie`, `armhf`, 64-bit `time_t` `t64`) on Yokogawa F3RP70-2L.
 - CIP Linux `6.12.111-cip32` + optional `rt21` (`PREEMPT_RT`) with `f3rp70-linux-bsp` 12+1 in-tree loadable modules (`intree: Y`, `tainted=0`) and `f3rp70-phy-dump` CLI.
