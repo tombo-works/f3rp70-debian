@@ -12,7 +12,7 @@
 主な特長:
 
 - **[CIP Linux](https://www.cip-project.org/) 6.12 LTS（`PREEMPT_RT`）**: Civil Infrastructure Platform の長期サポート Linux 6.12 カーネルをベースとし、既定で `PREEMPT_RT` を有効化しています（非 RT ビルドへの切替も可能）。
-- **横河 FA-M3 モジュール対応**: [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) のオープンソース F3RP70 基板・FA-M3 バスドライバ全 12 本を in-tree ロード可能モジュール（`intree: Y`、カーネル taint 0）としてビルドし、`modules-load.d` で 3 段順自動ロードして `/dev/m3*`（`0666`）を公開します。
+- **横河 FA-M3 モジュール対応**: [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) のオープンソース F3RP70 基板・FA-M3 バスドライバ全 12 本を in-tree ロード可能モジュール（`intree: Y`、カーネル taint 0）としてビルドし、`modules-load.d` で 3 段順自動ロードして `/dev/m3*`（`0666`、光増設サブユニット `F3LR01-0N` 対応）を公開します。
 - **2038 年問題（Y2038）対応（`t64`）**: Debian 13 `trixie` `armhf` によりアーカイブ全体（`glibc`・`libstdc++6` 含む）が 64-bit `time_t` へ移行済みであり、`f3rp70-rtc`（1970〜2069 年 UTC）・`f3rp70-rtc-sync.service`・`chrony` `rtcsync` と連携します。詳細は [docs/y2038.ja.md](docs/y2038.ja.md) を参照してください。
 - **非破壊 SD 起動 ＆ 読み取り専用 OverlayFS 保護**: 工場出荷 QSPI U-Boot を一切改変しません。通常 RW モードで `apt install` 等を行った後、`sudo f3rp70-overlay enable` で厳密 RO ext4＋`tmpfs` OverlayFS 保護へ切り替えられます。
 - **root・Docker 不要の再現ビルド**: `mmdebstrap --mode=unshare` と `genimage` により一般ユーザー権限のみでイメージを構築できます。
@@ -30,7 +30,7 @@
 | UART / コンソール | `ttyPS0`（115200 8N1、コンソール専用） |
 | Ethernet | Dual 1 Gbps（`eth0`: `192.168.3.72/24` 静的、`eth1`: `systemd-networkd` DHCPv4） |
 | ネットワーク機能 | `nftables`、`WireGuard`、`TUN`、802.1Q VLAN、L2 Bridge |
-| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`）＋任意診断ドライバ/CLI `f3rp70-phy-dump` |
+| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`、`F3LR01-0N` 光増設サブユニット対応）＋任意診断ドライバ/CLI `f3rp70-phy-dump` |
 | GPIO / I2C / SPI | 基板内部バス専用（外部ユーザーピンヘッダなし。外部 I/O には `/dev/m3io` を使用） |
 | RTC | バッテリバックアップ RTC（`/dev/rtc0`, 1970〜2069 年 UTC）＋`f3rp70-rtc-sync.service`＋`chrony` |
 
@@ -85,7 +85,7 @@ sudo reboot
 2. `sudo ldconfig` を実行します（`/usr/local/lib/libm3.so.1` の作成とリンカキャッシュ更新）。
 3. 無改変の `libm3.so.1.0.2` は Debian 13 `t64`（64-bit `time_t`）アプリから 2038 年以降もそのまま動作します。
 
-`/dev/m3*` デバイス一覧、自作アプリの `systemd` サービス起動順序（`After=systemd-modules-load.service systemd-udev-settle.service`）、`gcc -lm3` ビルド例は [docs/libm3-compatibility.ja.md](docs/libm3-compatibility.ja.md) を参照してください。
+`/dev/m3*` デバイス一覧、自作アプリの `systemd` サービス起動順序（`After=systemd-modules-load.service systemd-udev-settle.service`）、`gcc -l:libm3.so.1` ビルド例は [docs/libm3-compatibility.ja.md](docs/libm3-compatibility.ja.md) を参照してください。
 
 ## ドキュメント
 

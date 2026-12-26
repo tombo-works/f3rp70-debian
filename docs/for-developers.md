@@ -8,19 +8,23 @@ This guide explains how to build, customize, and verify `f3rp70-debian` images l
 
 ```sh
 sudo apt install -y \
-  mmdebstrap genimage qemu-user-static uidmap fakeroot \
-  gcc-arm-linux-gnueabihf mtools dosfstools e2fsprogs fdisk kmod \
-  bc bison flex libssl-dev xz-utils curl git make patch shellcheck
+  arch-test bc binfmt-support bison ca-certificates curl \
+  device-tree-compiler dosfstools dpkg-dev e2fsprogs fdisk flex \
+  gcc-arm-linux-gnueabihf genimage git kmod libc6-dev-armhf-cross \
+  libelf-dev libssl-dev make mmdebstrap mtools patch \
+  qemu-user-static shellcheck u-boot-tools uidmap xz-utils
 ```
 
-> **Note (Ubuntu 24.04 AppArmor userns):** On Ubuntu 24.04 systems where `kernel.apparmor_restrict_unprivileged_userns=1` is active (including GitHub Actions `ubuntu-24.04` runners), allow unprivileged user namespaces before running rootless `mmdebstrap` / `genimage`:
+> **Note (Ubuntu 24.04 AppArmor userns & subuid/subgid):** On Ubuntu 24.04 systems where `kernel.apparmor_restrict_unprivileged_userns=1` is active (including GitHub Actions `ubuntu-24.04` runners), allow unprivileged user namespaces and ensure `/etc/subuid` and `/etc/subgid` entries exist for your user before running rootless `mmdebstrap` / `genimage`:
 > ```sh
 > sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+> grep -q "^${USER}:" /etc/subuid 2>/dev/null || sudo usermod --add-subuids 100000-165535 "${USER}"
+> grep -q "^${USER}:" /etc/subgid 2>/dev/null || sudo usermod --add-subgids 100000-165535 "${USER}"
 > ```
 
 ## Building an Image
 
-### Using Published Tags (after `f3rp70-linux-bsp` `v0.1.0` is released)
+### Using Published Tags (matching `F3RP70_BSP_VERSION` in `config/versions.mk`)
 
 ```sh
 make image
@@ -31,13 +35,19 @@ make image
 ```sh
 make image \
   F3RP70_BSP_DIR=../f3rp70-linux-bsp \
-  LINUX_CIP_GIT_DIR=../br2-external-f3rp70/work/linux-cip \
-  RT_PATCH_LOCAL=../br2-external-f3rp70/work/dl/linux/patch-6.12.111-rt21.patch.xz
+  LINUX_CIP_GIT_DIR=/path/to/linux-cip \
+  RT_PATCH_LOCAL=/path/to/patch-6.12.111-rt21.patch.xz
 ```
 
 Build outputs are placed in `out/`:
 - `out/f3rp70-debian-<version>-trixie-armhf-rt.img`
 - `out/f3rp70-debian-<version>-trixie-armhf-rt.img.sha256`
+
+To assemble release archives (`.img.xz`, package manifest, kernel/BSP corresponding source bundle, Debian `deb-src` archives, and `SHA256SUMS`; pass `COLLECT_DEB_SOURCES=0` to skip collecting Debian `deb-src` archives during local verification):
+
+```sh
+make release-assets
+```
 
 ## Switching `PREEMPT_RT` ON / OFF
 

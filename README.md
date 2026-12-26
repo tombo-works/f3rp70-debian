@@ -12,7 +12,7 @@ This repository serves as a community reference implementation for evaluating [`
 Key highlights:
 
 - **[CIP Linux](https://www.cip-project.org/) 6.12 LTS (`PREEMPT_RT`)**: Built on the Civil Infrastructure Platform long-term support Linux 6.12 kernel with real-time preemption enabled by default (and an option for non-RT builds).
-- **Yokogawa FA-M3 module support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, exposing `/dev/m3*` (`0666`).
+- **Yokogawa FA-M3 module support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, exposing `/dev/m3*` (`0666`) with optical expansion subunit (`F3LR01-0N`) support.
 - **Year 2038 (Y2038) ready (`t64`)**: Debian 13 `trixie` `armhf` transitions the entire archive (including `glibc` and `libstdc++6`) to 64-bit `time_t`, paired with `f3rp70-rtc` (1970–2069 UTC), `f3rp70-rtc-sync.service`, and `chrony` `rtcsync`. See [docs/y2038.md](docs/y2038.md).
 - **Non-destructive SD boot & Read-Only OverlayFS mode**: Leaves the factory QSPI U-Boot untouched. Boot normally in read-write mode to install packages, then switch to read-only ext4 + `tmpfs` OverlayFS protection with `sudo f3rp70-overlay enable`.
 - **Rootless & Docker-free builds**: Reproducibly assembled with `mmdebstrap --mode=unshare` and `genimage`.
@@ -30,7 +30,7 @@ Key highlights:
 | UART / Console | `ttyPS0` (115200 8N1, console only) |
 | Ethernet | Dual 1 Gbps (`eth0`: `192.168.3.72/24` static, `eth1`: DHCPv4 via `systemd-networkd`) |
 | Networking | `nftables`, `WireGuard`, `TUN`, 802.1Q VLAN, L2 Bridge |
-| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`) + optional `f3rp70-phy-dump` diagnostic driver/CLI |
+| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`, including `F3LR01-0N` optical expansion subunit) + optional `f3rp70-phy-dump` diagnostic driver/CLI |
 | GPIO / I2C / SPI | Internal onboard buses only (no external user pin header; use `/dev/m3io` for I/O) |
 | RTC | Battery-backed RTC (`/dev/rtc0`, 1970–2069 UTC) with `f3rp70-rtc-sync.service` + `chrony` |
 
@@ -85,7 +85,7 @@ Proprietary Yokogawa binaries (`libm3.so.1.0.2`, `libert3dgc.so`, `ert3dgsd`, et
 2. Run `sudo ldconfig` (creates `/usr/local/lib/libm3.so.1` and refreshes the linker cache).
 3. Unmodified `libm3.so.1.0.2` works directly from Debian 13 `t64` (64-bit `time_t`) applications past 2038.
 
-For the full `/dev/m3*` device table, `systemd` service startup ordering (`After=systemd-modules-load.service systemd-udev-settle.service`), and `gcc -lm3` build examples, see [docs/libm3-compatibility.md](docs/libm3-compatibility.md).
+For the full `/dev/m3*` device table, `systemd` service startup ordering (`After=systemd-modules-load.service systemd-udev-settle.service`), and `gcc -l:libm3.so.1` build examples, see [docs/libm3-compatibility.md](docs/libm3-compatibility.md).
 
 ## Documentation
 

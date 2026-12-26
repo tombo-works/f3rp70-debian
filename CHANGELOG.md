@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-rc.3
+
+- Update `F3RP70_BSP_VERSION` from `0.1.0-rc.2` to `0.1.0-rc.3`, adding optical expansion subunit (`F3LR01-0N`) support (boot-time scan, runtime hot-add / power-cycle re-initialization), `PREEMPT_RT` / locking / DMA / Kconfig hardening across kernel modules, and `f3rp70-phy-dump` CLI fixes.
+- CI: add `timeout-minutes: 15` to `checks` and `release` jobs, and `retention-days: 14` to the `upload-artifact` step.
+- Docs: fix `libm3.so.1` linker flag reference (`-l:libm3.so.1`), synchronize Ubuntu 24.04 `apt install` build dependencies with CI, remove local checkout path examples, and document `F3LR01-0N` support, `/etc/subuid`/`/etc/subgid` setup, and `make release-assets`.
+
 ## v0.1.0-rc.2
 
 - CI: install `libc6-dev-armhf-cross`, `arch-test`, and `kmod` explicitly under `--no-install-recommends`, ensure `/etc/subuid`/`/etc/subgid` mapping, and add a pre-build smoke check for `arch-test armhf`, `arm-linux-gnueabihf-gcc` (`time64`), and `unshare`.
