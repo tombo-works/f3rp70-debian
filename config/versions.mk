@@ -7,17 +7,17 @@ LINUX_CIP_VERSION   ?= 6.12.111-cip32
 LINUX_CIP_TAG       ?= v$(LINUX_CIP_VERSION)
 LINUX_CIP_COMMIT    ?= f721d8d6df5972522a35438cf356d6a41836aff1
 LINUX_CIP_URL       ?= https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git/snapshot/linux-cip-$(LINUX_CIP_VERSION).tar.gz
-# Optional SHA-256 for URL downloads (pin on release; local LINUX_CIP_GIT_DIR verifies LINUX_CIP_COMMIT)
-LINUX_CIP_SHA256    ?=
+# Pinned SHA-256 for URL downloads (local LINUX_CIP_GIT_DIR verifies LINUX_CIP_COMMIT)
+LINUX_CIP_SHA256    ?= 5edc20cc81cb672625b67a14ad957ba3bead6d425c20feb6cc80a5ab339db0e4
 
 RT_PATCH_FILE       ?= patch-6.12.111-rt21.patch.xz
 RT_PATCH_URL        ?= https://cdn.kernel.org/pub/linux/kernel/projects/rt/6.12/older/$(RT_PATCH_FILE)
 RT_PATCH_SHA256     ?= 8b9b7b59f0372e1e70b5fd99729765d335928ef0a0196fb1e869afc45fc69b55
 
-F3RP70_BSP_VERSION  ?= 0.1.0-rc.3
+F3RP70_BSP_VERSION  ?= 0.1.0
 F3RP70_BSP_URL      ?= https://github.com/tombo-works/f3rp70-linux-bsp/archive/refs/tags/v$(F3RP70_BSP_VERSION).tar.gz
-# Optional SHA-256 for published BSP release tarball (pin when v$(F3RP70_BSP_VERSION) is tagged)
-F3RP70_BSP_SHA256   ?=
+# Pinned SHA-256 for published BSP release tarball
+F3RP70_BSP_SHA256   ?= ffaea8aa624ecc3d63c61cb2e2bc71bedad101d1e34ac911ee2f4a8493049c1e
 F3RP70_BSP_DIR      ?=
 
 DEBIAN_SUITE        ?= trixie
