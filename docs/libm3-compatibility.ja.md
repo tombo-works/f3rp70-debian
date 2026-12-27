@@ -2,7 +2,7 @@
 
 [English](libm3-compatibility.md) | 日本語
 
-`f3rp70-debian` は [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) の常駐 12 ドライバをすべて in-tree ロード可能モジュール（`=m`、`intree: Y`、カーネル taint 0）としてビルドしています。起動時に `systemd-modules-load.service` が `/etc/modules-load.d/f3rp70.conf` に従い 3 段順で自動ロードし、`/etc/udev/rules.d/99-f3rp70.rules` が全 `/dev/m3*` デバイスノードへ `0666` 権限を付与します。
+`f3rp70-debian` は [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) の常駐 12 ドライバをすべて in-tree ロード可能モジュール（`=m`、`intree: Y`、カーネル taint 0）としてビルドしています。起動時に `systemd-modules-load.service` が `/etc/modules-load.d/f3rp70.conf` に従い 3 段順で自動ロードし、`/etc/udev/rules.d/99-f3rp70.rules` が全 `/dev/m3*` デバイスノードへ `0666` 権限を付与することで、横河公式 Linux 4.14（Ubuntu 向け）の FA-M3 バックプレーン向けカーネル機能と同等水準（全 8 デバイス・`libm3.so.1` 全 127 公開 C API）を提供します（側面 PCI コネクタの `F3UM` ユーティリティモジュール向け PCI ホストのみ検証機材未入手のため未対応）。
 
 > **注意**: 横河電機のプロプライエタリなユーザー空間ライブラリ・ヘッダ・デーモン（`libm3.so.1.0.2`、`libert3dgc.so`、`ert3dgsd` 等）は本イメージに **一切含まれません**。正規の F3RP70 環境を所有するユーザー自身が別途配置してください。
 

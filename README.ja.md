@@ -5,14 +5,14 @@
 
 [English](README.md) | 日本語
 
-横河電機 **e-RT3 F3RP70-2L** 産業用 PLC CPU モジュール（Xilinx Zynq-7000 Dual 32-bit ARM Cortex-A9 @ 866 MHz）向けのオープンソース **Debian 13（`trixie` / `armhf`）** 評価・リファレンス SD カードイメージビルダーです。
+横河電機 **e-RT3 F3RP70-2L** 汎用OS対応CPUモジュール（[横河電機 汎用OS対応CPUモジュール製品ページ](https://www.yokogawa.co.jp/solutions/products-and-services/control/control-devices/real-time-os-controller/rtos-cpu/rtos-osfree-cpu/)、Xilinx Zynq-7000 Dual 32-bit ARM Cortex-A9 @ 866 MHz）向けのオープンソース **Debian 13（`trixie` / `armhf`）** 評価・リファレンス SD カードイメージビルダーです。
 
 本リポジトリは、[`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp)（CIP Linux 6.12 `PREEMPT_RT` + 64-bit `time_t`）を標準的な Linux ユーザー空間で手軽に実機評価・技術検証するためのコミュニティ向けリファレンス実装です。**メーカーの公式サポートや動作保証が必要な商用システムでは、横河電機株式会社公式の OS およびサポートをご利用ください。**
 
 主な特長:
 
 - **[CIP Linux](https://www.cip-project.org/) 6.12 LTS（`PREEMPT_RT`）**: Civil Infrastructure Platform の長期サポート Linux 6.12 カーネルをベースとし、既定で `PREEMPT_RT` を有効化しています（非 RT ビルドへの切替も可能）。
-- **横河 FA-M3 モジュール対応**: [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) のオープンソース F3RP70 基板・FA-M3 バスドライバ全 12 本を in-tree ロード可能モジュール（`intree: Y`、カーネル taint 0）としてビルドし、`modules-load.d` で 3 段順自動ロードして `/dev/m3*`（`0666`、光増設サブユニット `F3LR01-0N` 対応）を公開します。
+- **横河 Linux 4.14 相当の FA-M3 モジュール対応**: [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) のオープンソース F3RP70 基板・FA-M3 バスドライバ全 12 本を in-tree ロード可能モジュール（`intree: Y`、カーネル taint 0）としてビルドし、`modules-load.d` で 3 段順自動ロードします。横河公式 Linux 4.14（Ubuntu 向け）の FA-M3 バックプレーン向けカーネル機能と同等水準（全 8 `/dev/m3*` デバイス `0666`・`libm3.so` 全 127 C API・デジタル/アナログ I/O・高速 DMA/DPRAM・マルチ CPU 連携・M コマンド・FL-net・増設ユニット・RAS/WDT・SRAM/RTC 等）を提供します。
 - **2038 年問題（Y2038）対応（`t64`）**: Debian 13 `trixie` `armhf` によりアーカイブ全体（`glibc`・`libstdc++6` 含む）が 64-bit `time_t` へ移行済みであり、`f3rp70-rtc`（1970〜2069 年 UTC）・`f3rp70-rtc-sync.service`・`chrony` `rtcsync` と連携します。詳細は [docs/y2038.ja.md](docs/y2038.ja.md) を参照してください。
 - **非破壊 SD 起動 ＆ 読み取り専用 OverlayFS 保護**: 工場出荷 QSPI U-Boot を一切改変しません。通常 RW モードで `apt install` 等を行った後、`sudo f3rp70-overlay enable` で厳密 RO ext4＋`tmpfs` OverlayFS 保護へ切り替えられます。
 - **root・Docker 不要の再現ビルド**: `mmdebstrap --mode=unshare` と `genimage` により一般ユーザー権限のみでイメージを構築できます。
@@ -30,7 +30,7 @@
 | UART / コンソール | `ttyPS0`（115200 8N1、コンソール専用） |
 | ホスト名 / Ethernet | 既定ホスト名 `f3rp70`、Dual 1 Gbps（`eth0`: `192.168.3.72/24` 静的、`eth1`: `systemd-networkd` DHCPv4） |
 | ネットワーク機能 | `nftables`、`WireGuard`、`TUN`、802.1Q VLAN、L2 Bridge |
-| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`、`F3LR01-0N` 光増設サブユニット対応）＋任意診断ドライバ（手動 `sudo modprobe f3rp70-phy-dump`、root `0400`）/CLI `f3rp70-phy-dump` |
+| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`、横河 Linux 4.14 相当の FA-M3 バックプレーン機能対応）＋任意診断ドライバ（手動 `sudo modprobe f3rp70-phy-dump`、root `0400`）/CLI `f3rp70-phy-dump` |
 | GPIO / I2C / SPI | 基板内部バス専用（外部ユーザーピンヘッダなし。外部 I/O には `/dev/m3io` を使用） |
 | RTC | バッテリバックアップ RTC（`/dev/rtc0`, 1970〜2069 年 UTC）＋`f3rp70-rtc-sync.service`＋`chrony` |
 
@@ -102,6 +102,7 @@ sudo reboot
 
 - **検証済み機種**: 実機検証済みは **F3RP70-2L**（`zynq-f3rp70.dtb`）のみです。`F3RP70-1R` 等その他バリアントは未検証です。
 - **工場出荷 QSPI NOR 保護と MTD マップ**: **工場出荷 QSPI NOR フラッシュを絶対に消去・書込みしないでください**。非公開の工場出荷 `BOOT.BIN`（FSBL・FPGA ビットストリーム・工場 U-Boot）および個体 MAC/機種名領域が格納されており、破損すると本体が起動不能になります。Linux からは末尾 64 KiB のみを `/dev/mtd2`（`reserved`・読取専用）として露出し、`CONFIG_MTD_SPI_NOR_SWP_KEEP=y` と `CONFIG_MTD_PARTITIONED_MASTER=n` により先頭 `BOOT.BIN` 領域を非露出に保っています（`/dev/mtd0`＝256 MiB 並列 NOR `user`、`/dev/mtd1`＝7.5 MiB バッテリバックアップ ユーザー SRAM `user sram`）。
+- **側面 PCI コネクタ（`F3UM` 系ユーティリティモジュール向け PCI ホスト）**: 対応意思はありますが、検証用モジュールを入手できていないため現時点では未対応です。対応開発に向けたモジュールの貸与等にご協力いただける場合は、[GitHub Issues](https://github.com/tombo-works/f3rp70-linux-bsp/issues) 等よりご連絡いただけると大変ありがたいです。
 - **内部バス専用**: GPIO / I2C / SPI は基板内部バス専用で外部ユーザーピンヘッダはありません（外部 I/O には `/dev/m3io` を使用してください。`/dev/i2c-1` への意図しない書込みを避けてください。`SPI0` / `spi1.0` は既定未バインドです）。
 - **SD カード・OverlayFS**: 工場出荷 QSPI U-Boot は一切改変しません。長期運用の信頼性のため、microSD 変換アダプタを避けたフルサイズ SD カードの使用（および実運用時の OverlayFS 保護）を推奨します。
 - **非 RT 検証範囲**: 非 RT（`F3RP70_RT=0`）カーネルはクロスビルド検証済みですが、実機起動検証は `PREEMPT_RT` 有効版で実施しています。

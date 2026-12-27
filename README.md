@@ -5,14 +5,14 @@
 
 English | [日本語](README.ja.md)
 
-Open-source **Debian 13 (`trixie`, `armhf`)** evaluation and reference SD card image builder for the **Yokogawa e-RT3 F3RP70-2L** industrial PLC CPU module (Xilinx Zynq-7000 Dual 32-bit ARM Cortex-A9 @ 866 MHz).
+Open-source **Debian 13 (`trixie`, `armhf`)** evaluation and reference SD card image builder for the **Yokogawa e-RT3 F3RP70-2L** general-purpose OS-compatible CPU module ([Yokogawa e-RT3 CPU module page](https://www.yokogawa.com/solutions/products-and-services/control/control-devices/real-time-os-based-machine-controllers/ert3-products/ert3-products-cpu/), Xilinx Zynq-7000 Dual 32-bit ARM Cortex-A9 @ 866 MHz).
 
 This repository serves as a community reference implementation for evaluating [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) (CIP Linux 6.12 `PREEMPT_RT` + 64-bit `time_t`) in a standard Linux userspace. **For commercial deployments requiring manufacturer support or warranty, please use Yokogawa Electric Corporation's official OS and support services.**
 
 Key highlights:
 
 - **[CIP Linux](https://www.cip-project.org/) 6.12 LTS (`PREEMPT_RT`)**: Built on the Civil Infrastructure Platform long-term support Linux 6.12 kernel with real-time preemption enabled by default (and an option for non-RT builds).
-- **Yokogawa FA-M3 module support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, exposing `/dev/m3*` (`0666`) with optical expansion subunit (`F3LR01-0N`) support.
+- **Linux 4.14–equivalent Yokogawa FA-M3 support**: All 12 open-source F3RP70 board and FA-M3 bus drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) are built in-tree as loadable kernel modules (`intree: Y`, zero kernel taint), auto-loaded in 3-tier order via `modules-load.d`, providing FA-M3 backplane kernel feature parity with Yokogawa's official Linux 4.14 (Ubuntu) distribution—all 8 `/dev/m3*` devices (`0666`, 127 `libm3.so` C APIs), digital/analog I/O, high-speed DMA/DPRAM, multi-CPU M-commands, FL-net, expansion subunits, RAS/WDT, and SRAM/RTC.
 - **Year 2038 (Y2038) ready (`t64`)**: Debian 13 `trixie` `armhf` transitions the entire archive (including `glibc` and `libstdc++6`) to 64-bit `time_t`, paired with `f3rp70-rtc` (1970–2069 UTC), `f3rp70-rtc-sync.service`, and `chrony` `rtcsync`. See [docs/y2038.md](docs/y2038.md).
 - **Non-destructive SD boot & Read-Only OverlayFS mode**: Leaves the factory QSPI U-Boot untouched. Boot normally in read-write mode to install packages, then switch to read-only ext4 + `tmpfs` OverlayFS protection with `sudo f3rp70-overlay enable`.
 - **Rootless & Docker-free builds**: Reproducibly assembled with `mmdebstrap --mode=unshare` and `genimage`.
@@ -30,7 +30,7 @@ Key highlights:
 | UART / Console | `ttyPS0` (115200 8N1, console only) |
 | Hostname / Ethernet | Default hostname `f3rp70`; Dual 1 Gbps (`eth0`: `192.168.3.72/24` static, `eth1`: DHCPv4 via `systemd-networkd`) |
 | Networking | `nftables`, `WireGuard`, `TUN`, 802.1Q VLAN, L2 Bridge |
-| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`, including `F3LR01-0N` optical expansion subunit) + optional `f3rp70-phy-dump` diagnostic driver (`sudo modprobe f3rp70-phy-dump`, root `0400`) & CLI |
+| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`, Linux 4.14 FA-M3 backplane feature parity) + optional `f3rp70-phy-dump` diagnostic driver (`sudo modprobe f3rp70-phy-dump`, root `0400`) & CLI |
 | GPIO / I2C / SPI | Internal onboard buses only (no external user pin header; use `/dev/m3io` for I/O) |
 | RTC | Battery-backed RTC (`/dev/rtc0`, 1970–2069 UTC) with `f3rp70-rtc-sync.service` + `chrony` |
 
@@ -102,6 +102,7 @@ For the full `/dev/m3*` device table, `systemd` service startup ordering (`After
 
 - **Verified hardware**: Verified on **F3RP70-2L** (`zynq-f3rp70.dtb`); other variants such as `F3RP70-1R` are unverified.
 - **Factory QSPI NOR protection & MTD map**: **Never erase or write to the factory QSPI NOR flash**—it holds the non-redistributable factory `BOOT.BIN` (FSBL, FPGA bitstream, and U-Boot) and board MAC/model data, and corrupting it can brick the module. Only the trailing 64 KiB is exposed read-only as `/dev/mtd2` (`reserved`, with `CONFIG_MTD_SPI_NOR_SWP_KEEP=y` and `CONFIG_MTD_PARTITIONED_MASTER=n` keeping the `BOOT.BIN` region unexposed); `/dev/mtd0` is the 256 MiB parallel NOR (`user`), and `/dev/mtd1` is the 7.5 MiB battery-backed user SRAM (`user sram`).
+- **Side PCI connector (PCI host for `F3UM` utility modules)**: Not yet supported. We intend to support it, but do not currently have access to a physical `F3UM` module for hardware verification; hardware loans or testing collaboration via [GitHub Issues](https://github.com/tombo-works/f3rp70-linux-bsp/issues) are warmly welcome.
 - **Internal buses only**: Internal GPIO / I2C / SPI have no external user pin header (use FA-M3 I/O modules via `/dev/m3io`; avoid unintended writes to `/dev/i2c-1`; `SPI0` / `spi1.0` is unbound by default).
 - **SD cards & OverlayFS**: Factory QSPI U-Boot is never modified. Use full-size SD cards (avoid microSD-to-SD adapters) and OverlayFS protection during field operation for long-term reliability.
 - **Non-RT verification scope**: Non-RT (`F3RP70_RT=0`) kernel builds are verified via cross-compilation; hardware boot verification has been performed with `PREEMPT_RT` enabled.

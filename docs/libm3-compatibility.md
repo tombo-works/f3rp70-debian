@@ -2,7 +2,7 @@
 
 English | [日本語](libm3-compatibility.ja.md)
 
-`f3rp70-debian` builds all 12 resident drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) in-tree as loadable kernel modules (`=m`, `intree: Y`, zero kernel taint). At boot, `systemd-modules-load.service` loads them in 3-tier order via `/etc/modules-load.d/f3rp70.conf`, and `/etc/udev/rules.d/99-f3rp70.rules` assigns `0666` permissions to every `/dev/m3*` device node.
+`f3rp70-debian` builds all 12 resident drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) in-tree as loadable kernel modules (`=m`, `intree: Y`, zero kernel taint). At boot, `systemd-modules-load.service` loads them in 3-tier order via `/etc/modules-load.d/f3rp70.conf`, and `/etc/udev/rules.d/99-f3rp70.rules` assigns `0666` permissions to every `/dev/m3*` device node—providing kernel-level FA-M3 backplane feature parity with Yokogawa's official Linux 4.14 (Ubuntu) distribution (all 8 `/dev/m3*` devices and all 127 public `libm3.so.1` C APIs; side PCI host for `F3UM` utility modules is not yet supported due to lack of verification hardware).
 
 > **Note:** Proprietary Yokogawa userspace libraries, headers, and daemons (such as `libm3.so.1.0.2`, `libert3dgc.so`, or `ert3dgsd`) are **not** included in this image. Users who own a licensed F3RP70 environment must install them separately.
 

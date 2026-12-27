@@ -58,7 +58,7 @@ When extracting split `deb-src` archives, run `tar -xf` on each `.partNN.tar` fi
 
 When switching `F3RP70_RT`, rebuild the kernel first (`make clean && make image F3RP70_RT=0` or `make kernel F3RP70_RT=0`); `build-rootfs.sh` and `build-image.sh` reject mismatched artifacts automatically.
 
-The kernel build script automatically verifies all required `.config` symbols (including `CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y`, and networking features) as well as `W=1 -Werror` on `drivers/f3rp70/` and `intree: Y` on all 13 `.ko` modules.
+The kernel build script automatically verifies all required `.config` symbols (including `CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y`, and networking features) as well as `W=1 -Werror` on `drivers/f3rp70/` and `intree: Y` on all 13 `.ko` modules. For details on the mandatory kernel patches applied by `f3rp70-linux-bsp` (including the KSZ9031 8 ms FLP timing patch rationale and link-partner troubleshooting), see [`f3rp70-linux-bsp` `docs/architecture.md`](https://github.com/tombo-works/f3rp70-linux-bsp/blob/main/docs/architecture.md).
 
 ## Source Verification & Debian Mirror Notes
 

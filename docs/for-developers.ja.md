@@ -58,7 +58,7 @@ make release-assets
 
 `F3RP70_RT` を切り替える際は先にカーネルを再ビルドしてください（`make clean && make image F3RP70_RT=0` または `make kernel F3RP70_RT=0`）。`build-rootfs.sh` と `build-image.sh` は不整合な成果物を自動で拒否します。
 
-カーネルビルドスクリプトは必須 `.config` 項目（`CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y` およびネットワーク機能）に加え、`drivers/f3rp70/` の `W=1 -Werror` と全 13 `.ko` の `intree: Y` を自動検証します。
+カーネルビルドスクリプトは必須 `.config` 項目（`CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y` およびネットワーク機能）に加え、`drivers/f3rp70/` の `W=1 -Werror` と全 13 `.ko` の `intree: Y` を自動検証します。なお `f3rp70-linux-bsp` が適用する必須パッチ（KSZ9031 の 8 ms FLP パッチ適用理由と特定スイッチとの相性切り分け指針を含む）の詳細は [`f3rp70-linux-bsp` `docs/architecture.ja.md`](https://github.com/tombo-works/f3rp70-linux-bsp/blob/main/docs/architecture.ja.md) を参照してください。
 
 ## ソース検証と Debian ミラーの注意点
 
