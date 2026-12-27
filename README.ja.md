@@ -102,7 +102,7 @@ sudo reboot
 
 - **検証済み機種**: 実機検証済みは **F3RP70-2L**（`zynq-f3rp70.dtb`）のみです。`F3RP70-1R` 等その他バリアントは未検証です。
 - **工場出荷 QSPI NOR 保護と MTD マップ**: **工場出荷 QSPI NOR フラッシュを絶対に消去・書込みしないでください**。非公開の工場出荷 `BOOT.BIN`（FSBL・FPGA ビットストリーム・工場 U-Boot）および個体 MAC/機種名領域が格納されており、破損すると本体が起動不能になります。Linux からは末尾 64 KiB のみを `/dev/mtd2`（`reserved`・読取専用）として露出し、`CONFIG_MTD_SPI_NOR_SWP_KEEP=y` と `CONFIG_MTD_PARTITIONED_MASTER=n` により先頭 `BOOT.BIN` 領域を非露出に保っています（`/dev/mtd0`＝256 MiB 並列 NOR `user`、`/dev/mtd1`＝7.5 MiB バッテリバックアップ ユーザー SRAM `user sram`）。
-- **側面 PCI コネクタ（`F3UM` 系ユーティリティモジュール向け PCI ホスト）**: 対応意思はありますが、検証用モジュールを入手できていないため現時点では未対応です。対応開発に向けたモジュールの貸与等にご協力いただける場合は、[GitHub Issues](https://github.com/tombo-works/f3rp70-linux-bsp/issues) 等よりご連絡いただけると大変ありがたいです。
+- **側面 PCI コネクタ（[F3UM13-2N](https://www.yokogawa.co.jp/solutions/products-and-services/control/control-devices/real-time-os-controller/rtos-utility/rtos-multichannel-rs/) 多チャネル RS 通信モジュール向け PCI ホスト）**: 対応意思はありますが、検証用モジュールを入手できていないため現時点では未対応です。対応開発に向けたモジュールの貸与等にご協力いただける場合は、[GitHub Issues](https://github.com/tombo-works/f3rp70-linux-bsp/issues) 等よりご連絡いただけると大変ありがたいです。
 - **内部バス専用**: GPIO / I2C / SPI は基板内部バス専用で外部ユーザーピンヘッダはありません（外部 I/O には `/dev/m3io` を使用してください。`/dev/i2c-1` への意図しない書込みを避けてください。`SPI0` / `spi1.0` は既定未バインドです）。
 - **SD カード・OverlayFS**: 工場出荷 QSPI U-Boot は一切改変しません。長期運用の信頼性のため、microSD 変換アダプタを避けたフルサイズ SD カードの使用（および実運用時の OverlayFS 保護）を推奨します。
 - **非 RT 検証範囲**: 非 RT（`F3RP70_RT=0`）カーネルはクロスビルド検証済みですが、実機起動検証は `PREEMPT_RT` 有効版で実施しています。

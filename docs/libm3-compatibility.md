@@ -2,7 +2,7 @@
 
 English | [日本語](libm3-compatibility.ja.md)
 
-`f3rp70-debian` builds all 12 resident drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) in-tree as loadable kernel modules (`=m`, `intree: Y`, zero kernel taint). At boot, `systemd-modules-load.service` loads them in 3-tier order via `/etc/modules-load.d/f3rp70.conf`, and `/etc/udev/rules.d/99-f3rp70.rules` assigns `0666` permissions to every `/dev/m3*` device node—providing kernel-level FA-M3 backplane feature parity with Yokogawa's official Linux 4.14 (Ubuntu) distribution (all 8 `/dev/m3*` devices and all 127 public `libm3.so.1` C APIs; side PCI host for `F3UM` utility modules is not yet supported due to lack of verification hardware).
+`f3rp70-debian` builds all 12 resident drivers from [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) in-tree as loadable kernel modules (`=m`, `intree: Y`, zero kernel taint). At boot, `systemd-modules-load.service` loads them in 3-tier order via `/etc/modules-load.d/f3rp70.conf`, and `/etc/udev/rules.d/99-f3rp70.rules` assigns `0666` permissions to every `/dev/m3*` device node—providing kernel-level FA-M3 backplane feature parity with Yokogawa's official Linux 4.14 (Ubuntu) distribution (all 8 `/dev/m3*` devices and all 127 public `libm3.so.1` C APIs; side PCI host for the `F3UM13-2N` 8-port RS-232C utility module is not yet supported due to lack of verification hardware).
 
 > **Note:** Proprietary Yokogawa userspace libraries, headers, and daemons (such as `libm3.so.1.0.2`, `libert3dgc.so`, or `ert3dgsd`) are **not** included in this image. Users who own a licensed F3RP70 environment must install them separately.
 
@@ -68,6 +68,5 @@ WantedBy=multi-user.target
 ## ABI, Y2038, and OverlayFS Notes
 
 - **ARM32 little-endian ABI & custom errno**: All `/dev/m3*` ioctl layouts, SysV IPC interrupt notifications (`CONFIG_SYSVIPC=y`, `f3rp70_do_msgsnd()`), 8 MiB SRAM partitioning, and subsystem-specific negative errno codes (157–460 range) are preserved.
-- **Optical expansion subunit (`F3LR01-0N`)**: Supports both boot-time automatic detection and runtime hot-add / power-cycle re-initialization for expansion subunits connected via `F3LR01-0N`.
 - **Y2038 compatibility**: Static ABI audit confirmed that `libm3.so.1.0.2` has zero `time_t` / `stat` dependencies and runs unmodified from Debian 13 `t64` (64-bit `time_t`) applications past 2038. See [docs/y2038.md](y2038.md).
 - **OverlayFS persistence**: When running with `f3rp70-overlay enable`, writes to `/` go to `tmpfs` and are discarded on reboot; store persistent application data on the other SD slot (e.g. internal SD2 `/dev/mmcblk1` when booting from SD1) or battery-backed user SRAM (`/dev/mtd1` / `M3IO_STORE_SRAM`).

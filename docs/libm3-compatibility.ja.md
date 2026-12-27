@@ -2,7 +2,7 @@
 
 [English](libm3-compatibility.md) | 日本語
 
-`f3rp70-debian` は [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) の常駐 12 ドライバをすべて in-tree ロード可能モジュール（`=m`、`intree: Y`、カーネル taint 0）としてビルドしています。起動時に `systemd-modules-load.service` が `/etc/modules-load.d/f3rp70.conf` に従い 3 段順で自動ロードし、`/etc/udev/rules.d/99-f3rp70.rules` が全 `/dev/m3*` デバイスノードへ `0666` 権限を付与することで、横河公式 Linux 4.14（Ubuntu 向け）の FA-M3 バックプレーン向けカーネル機能と同等水準（全 8 デバイス・`libm3.so.1` 全 127 公開 C API）を提供します（側面 PCI コネクタの `F3UM` ユーティリティモジュール向け PCI ホストのみ検証機材未入手のため未対応）。
+`f3rp70-debian` は [`f3rp70-linux-bsp`](https://github.com/tombo-works/f3rp70-linux-bsp) の常駐 12 ドライバをすべて in-tree ロード可能モジュール（`=m`、`intree: Y`、カーネル taint 0）としてビルドしています。起動時に `systemd-modules-load.service` が `/etc/modules-load.d/f3rp70.conf` に従い 3 段順で自動ロードし、`/etc/udev/rules.d/99-f3rp70.rules` が全 `/dev/m3*` デバイスノードへ `0666` 権限を付与することで、横河公式 Linux 4.14（Ubuntu 向け）の FA-M3 バックプレーン向けカーネル機能と同等水準（全 8 デバイス・`libm3.so.1` 全 127 公開 C API）を提供します（側面 PCI コネクタの [F3UM13-2N](https://www.yokogawa.co.jp/solutions/products-and-services/control/control-devices/real-time-os-controller/rtos-utility/rtos-multichannel-rs/) 多チャネル RS 通信モジュール向け PCI ホストのみ検証機材未入手のため未対応）。
 
 > **注意**: 横河電機のプロプライエタリなユーザー空間ライブラリ・ヘッダ・デーモン（`libm3.so.1.0.2`、`libert3dgc.so`、`ert3dgsd` 等）は本イメージに **一切含まれません**。正規の F3RP70 環境を所有するユーザー自身が別途配置してください。
 
@@ -68,6 +68,5 @@ WantedBy=multi-user.target
 ## ABI・Y2038・OverlayFS 運用上の注意点
 
 - **ARM32 little-endian ABI と独自 errno**: 全 `/dev/m3*` ioctl レイアウト、SysV IPC 割込み通知（`CONFIG_SYSVIPC=y`, `f3rp70_do_msgsnd()`）、8 MiB SRAM 領域分割、サブシステム独自負値 errno（157〜460 帯）を維持しています。
-- **光増設サブユニット（`F3LR01-0N`）**: `F3LR01-0N` 経由で接続された増設サブユニットの起動時自動検出および実行時ホットアド／電源再投入時の再初期化に対応しています。
 - **Y2038 互換性**: 静的 ABI 監査により、`libm3.so.1.0.2` は `time_t` / `stat` 依存を一切持たず、2038 年以降も Debian 13 `t64`（64-bit `time_t`）アプリから無改変で動作することを確認済みです。詳細は [docs/y2038.ja.md](y2038.ja.md) を参照してください。
 - **OverlayFS 運用時の永続データ**: `f3rp70-overlay enable` 有効中は `/` への書込みが `tmpfs` へ退避され再起動で消えるため、永続データは他方の SD スロット（SD1 起動時は内部 SD2 `/dev/mmcblk1`）またはバッテリバックアップ ユーザー SRAM（`/dev/mtd1` / `M3IO_STORE_SRAM`）へ保存してください。
