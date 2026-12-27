@@ -3,8 +3,11 @@
 ## v0.1.0-rc.3
 
 - Update `F3RP70_BSP_VERSION` from `0.1.0-rc.2` to `0.1.0-rc.3`, adding optical expansion subunit (`F3LR01-0N`) support (boot-time scan, runtime hot-add / power-cycle re-initialization), `PREEMPT_RT` / locking / DMA / Kconfig hardening across kernel modules, and `f3rp70-phy-dump` CLI fixes.
+- Fix rootless `unshare` file ownership in `rootfs-customize.sh` (`install` file-by-file + `umask 0022` + `chown -R 0:0 /lib/modules`) and enforce `root:root` (`0:0`) / `0755`/`0644` / empty `/etc/machine-id` checks via `debugfs` in `build-image.sh`.
+- Support zero-config SD1/SD2 auto-boot via `${bootenv_drv}` in `boot/uEnv.txt`, harden `f3rp70-overlay` / `f3rp70-overlay-init` (`overlay_size` validation, clean fallback unmounts, `f3rp70-growroot` RW guard), add atomic first-boot SSH host key generation (`f3rp70-firstboot-ssh-keys`), disable 4 SD-wear/RT-jitter timers (`apt-daily*`, `dpkg-db-backup`, `e2scrub_all`) and mask `systemd-networkd-wait-online.service`, and enable `CONFIG_NF_LOG_SYSLOG=y` for `nftables` `log` rules.
+- Align `linux-cip` tarball naming (`LINUX_CIP_VERSION=6.12.111-cip32`), make `Built-Using` source collection POSIX `awk`-compliant, and clean up partial `.tmp` downloads on error.
 - CI: add `timeout-minutes: 15` to `checks` and `release` jobs, and `retention-days: 14` to the `upload-artifact` step.
-- Docs: fix `libm3.so.1` linker flag reference (`-l:libm3.so.1`), synchronize Ubuntu 24.04 `apt install` build dependencies with CI, remove local checkout path examples, and document `F3LR01-0N` support, `/etc/subuid`/`/etc/subgid` setup, and `make release-assets`.
+- Docs: fix `libm3.so.1` linker flag reference (`-l:libm3.so.1`), synchronize Ubuntu 24.04 `apt install` build dependencies with CI, remove local checkout path examples, and document `F3LR01-0N` support, SD1/SD2 zero-config auto-boot, `debugfs` ownership verification, disabled timers, `/etc/subuid`/`/etc/subgid` setup, and `make release-assets`.
 
 ## v0.1.0-rc.2
 

@@ -80,7 +80,7 @@ sudo reboot
 - To reduce SD wear, OverlayFS RAM usage, RT jitter, and offline boot stalls, `apt-daily.timer`, `apt-daily-upgrade.timer`, `dpkg-db-backup.timer`, and `e2scrub_all.timer` are disabled and `systemd-networkd-wait-online.service` is masked by default (re-enable/unmask with `systemctl` if needed).
 - Check status at any time with `sudo f3rp70-overlay status`.
 - Return to read-write mode for maintenance with `sudo f3rp70-overlay disable && sudo reboot` (or remove the `overlay` file from partition 1 on any PC).
-- Store persistent operational data on a separate medium (e.g. internal SD2 `/dev/mmcblk1`) when running in OverlayFS mode.
+- Store persistent operational data on a separate medium (e.g. the other SD slot—internal SD2 `/dev/mmcblk1` when booting from SD1—or battery-backed user SRAM `/dev/mtd1`) when running in OverlayFS mode.
 
 ## FA-M3 Modules & Using Yokogawa's `libm3.so`
 

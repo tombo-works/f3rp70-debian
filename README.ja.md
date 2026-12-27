@@ -80,7 +80,7 @@ sudo reboot
 - SD 摩耗・OverlayFS RAM 圧迫・RT ジッタ・両 NIC 未結線時の起動待ちハングを避けるため、`apt-daily.timer`・`apt-daily-upgrade.timer`・`dpkg-db-backup.timer`・`e2scrub_all.timer` を既定無効化し、`systemd-networkd-wait-online.service` をマスクしています（必要時は `systemctl` で有効化/マスク解除可能）。
 - 現在の状態は `sudo f3rp70-overlay status` でいつでも確認できます。
 - 保守のために通常 RW モードへ戻すには `sudo f3rp70-overlay disable && sudo reboot`（または PC 上で第 1 パーティションの `overlay` ファイルを削除）を実行してください。
-- OverlayFS モード運用時の永続データは別媒体（内部 SD2 `/dev/mmcblk1` 等）へ保存してください。
+- OverlayFS モード運用時の永続データは別媒体（他方の SD スロット［SD1 起動時は内部 SD2 `/dev/mmcblk1`］またはバッテリバックアップ ユーザー SRAM `/dev/mtd1` 等）へ保存してください。
 
 ## FA-M3 モジュールと横河 `libm3.so` の利用
 
