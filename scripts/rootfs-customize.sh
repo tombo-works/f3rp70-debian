@@ -7,6 +7,7 @@
 # staged inputs exported via TMP_STAGE and metadata env vars.
 
 set -euo pipefail
+umask 0022
 
 TARGET="$1"
 
@@ -20,9 +21,11 @@ TARGET="$1"
 : "${BSP_VER:?BSP_VER must be set}"
 : "${F3RP70_RT:?F3RP70_RT must be set}"
 
-# 1. Install kernel modules and run depmod
+# 1. Install kernel modules with clean root:root ownership and run depmod
 mkdir -p "$TARGET/lib/modules"
-cp -a "$TMP_STAGE/modules/$KREL" "$TARGET/lib/modules/"
+cp -r --no-preserve=ownership "$TMP_STAGE/modules/$KREL" "$TARGET/lib/modules/"
+chown -R 0:0 "$TARGET/lib/modules/$KREL"
+chmod -R go-w "$TARGET/lib/modules/$KREL"
 chroot "$TARGET" depmod "$KREL"
 
 # 2. Install BSP userspace rules/configs and f3rp70-phy-dump CLI
@@ -44,7 +47,11 @@ if [ -f "$TMP_STAGE/completions/_f3rp70-phy-dump" ]; then
 fi
 
 # 3. Install f3rp70-debian overlay configs, systemd units, and runtime scripts
-cp -a "$TMP_STAGE/overlay/etc/." "$TARGET/etc/"
+#    Install file-by-file so unshare does not copy host UID (65534:65534) or 0775 onto /etc.
+while IFS= read -r rel; do
+	[ -n "$rel" ] || continue
+	install -D -m 0644 "$TMP_STAGE/overlay/etc/$rel" "$TARGET/etc/$rel"
+done < <(cd "$TMP_STAGE/overlay/etc" && find . -type f -printf '%P\n' | LC_ALL=C sort)
 for s in "$TMP_STAGE/overlay/usr/local/sbin"/*; do
 	install -D -m 0755 "$s" "$TARGET/usr/local/sbin/$(basename "$s")"
 done
@@ -79,6 +86,20 @@ chroot "$TARGET" systemctl enable \
 	f3rp70-growroot.service \
 	f3rp70-root-noatime.service \
 	f3rp70-os-led.service
+
+# Disable background timers that wear SD cards, consume OverlayFS tmpfs, or add RT jitter
+for t in \
+	apt-daily.timer \
+	apt-daily-upgrade.timer \
+	dpkg-db-backup.timer \
+	e2scrub_all.timer; do
+	if [ -e "$TARGET/usr/lib/systemd/system/$t" ] || [ -e "$TARGET/lib/systemd/system/$t" ]; then
+		chroot "$TARGET" systemctl disable "$t"
+	fi
+done
+
+# Avoid 120s boot stalls / --failed when neither Ethernet port is linked at power-on
+chroot "$TARGET" systemctl mask systemd-networkd-wait-online.service
 
 # Point /etc/resolv.conf to systemd-resolved stub
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$TARGET/etc/resolv.conf"

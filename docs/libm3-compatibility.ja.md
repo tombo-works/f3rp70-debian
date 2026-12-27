@@ -35,10 +35,15 @@ ldconfig -p | grep libm3
 
 ### Debian 13（`armhf` / `t64`）上でのコンパイル・リンク例
 
-F3RP70 実機上でネイティブビルド（RW モードで `build-essential` 導入後）または `arm-linux-gnueabihf-gcc` でクロスビルドする際は、64-bit `time_t`（`t64`）を維持したまま `/usr/local/lib/libm3.so.1` をリンクします：
+F3RP70 実機上でネイティブビルド（RW モードで `build-essential` 導入後）する場合は Debian 13 `t64` 既定で 64-bit `time_t` になります。Ubuntu 24.04 ホストから `arm-linux-gnueabihf-gcc` でクロスビルドする場合は `-D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64` を明示指定してください：
 
 ```sh
+# F3RP70 実機ネイティブ（Debian 13 t64）
 gcc -O2 -I/path/to/yokogawa_include app.c -L/usr/local/lib -l:libm3.so.1 -o app
+
+# Ubuntu 24.04 ホストからのクロスビルド
+arm-linux-gnueabihf-gcc -O2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
+    -I/path/to/yokogawa_include app.c -L/path/to/libm3_dir -l:libm3.so.1 -o app
 ```
 
 ## `systemd` サービス起動順序の必須設定
@@ -63,5 +68,6 @@ WantedBy=multi-user.target
 ## ABI・Y2038・OverlayFS 運用上の注意点
 
 - **ARM32 little-endian ABI と独自 errno**: 全 `/dev/m3*` ioctl レイアウト、SysV IPC 割込み通知（`CONFIG_SYSVIPC=y`, `f3rp70_do_msgsnd()`）、8 MiB SRAM 領域分割、サブシステム独自負値 errno（157〜460 帯）を維持しています。
+- **光増設サブユニット（`F3LR01-0N`）**: `F3LR01-0N` 経由で接続された増設サブユニットの起動時自動検出および実行時ホットアド／電源再投入時の再初期化に対応しています。
 - **Y2038 互換性**: 静的 ABI 監査により、`libm3.so.1.0.2` は `time_t` / `stat` 依存を一切持たず、2038 年以降も Debian 13 `t64`（64-bit `time_t`）アプリから無改変で動作することを確認済みです。詳細は [docs/y2038.ja.md](y2038.ja.md) を参照してください。
-- **OverlayFS 運用時の永続データ**: `f3rp70-overlay enable` 有効中は `/` への書込みが `tmpfs` へ退避され再起動で消えるため、永続データは内部 SD2（`/dev/mmcblk1`）またはバッテリバックアップ SRAM（`/dev/mtd*` / `M3IO_STORE_SRAM`）へ保存してください。
+- **OverlayFS 運用時の永続データ**: `f3rp70-overlay enable` 有効中は `/` への書込みが `tmpfs` へ退避され再起動で消えるため、永続データは内部 SD2（`/dev/mmcblk1`）またはバッテリバックアップ ユーザー SRAM（`/dev/mtd1` / `M3IO_STORE_SRAM`）へ保存してください。

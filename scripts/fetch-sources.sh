@@ -26,8 +26,11 @@ abspath_if_set F3RP70_BSP_DIR
 
 mkdir -p "$DL_DIR" "$BUILD_DIR"
 
+CURRENT_TMP=""
+trap 'rm -f "${CURRENT_TMP:-}"' EXIT
+
 # 1. linux-cip source
-LINUX_TAR="$DL_DIR/linux-cip-${LINUX_CIP_TAG}.tar.gz"
+LINUX_TAR="$DL_DIR/linux-cip-${LINUX_CIP_VERSION}.tar.gz"
 if [ -n "$LINUX_CIP_GIT_DIR" ]; then
 	if [ ! -d "$LINUX_CIP_GIT_DIR" ]; then
 		echo "[fetch] ERROR: LINUX_CIP_GIT_DIR not found: $LINUX_CIP_GIT_DIR" >&2
@@ -39,39 +42,50 @@ if [ -n "$LINUX_CIP_GIT_DIR" ]; then
 	fi
 	if [ ! -f "$LINUX_TAR" ]; then
 		echo "[fetch] archiving linux-cip ${LINUX_CIP_COMMIT} from local git: $LINUX_CIP_GIT_DIR"
+		CURRENT_TMP="${LINUX_TAR}.tmp"
 		git -C "$LINUX_CIP_GIT_DIR" archive --format=tar.gz \
-			--prefix="linux-cip-${LINUX_CIP_TAG}/" \
-			-o "${LINUX_TAR}.tmp" "$LINUX_CIP_COMMIT"
-		mv "${LINUX_TAR}.tmp" "$LINUX_TAR"
+			--prefix="linux-cip-${LINUX_CIP_VERSION}/" \
+			-o "$CURRENT_TMP" "$LINUX_CIP_COMMIT"
+		mv "$CURRENT_TMP" "$LINUX_TAR"
+		CURRENT_TMP=""
 	fi
 else
 	if [ ! -f "$LINUX_TAR" ]; then
 		echo "[fetch] downloading $LINUX_CIP_URL"
-		curl -fL --retry 3 -o "${LINUX_TAR}.tmp" "$LINUX_CIP_URL"
-		mv "${LINUX_TAR}.tmp" "$LINUX_TAR"
-	fi
-	if [ -n "$LINUX_CIP_SHA256" ]; then
+		CURRENT_TMP="${LINUX_TAR}.tmp"
+		curl -fL --retry 3 -o "$CURRENT_TMP" "$LINUX_CIP_URL"
+		if [ -n "$LINUX_CIP_SHA256" ]; then
+			echo "${LINUX_CIP_SHA256}  ${CURRENT_TMP}" | sha256sum -c -
+		else
+			echo "[fetch] WARNING: LINUX_CIP_SHA256 is unset; skipping linux-cip tarball checksum verification" >&2
+		fi
+		mv "$CURRENT_TMP" "$LINUX_TAR"
+		CURRENT_TMP=""
+	elif [ -n "$LINUX_CIP_SHA256" ]; then
 		echo "${LINUX_CIP_SHA256}  ${LINUX_TAR}" | sha256sum -c -
 	else
 		echo "[fetch] WARNING: LINUX_CIP_SHA256 is unset; skipping linux-cip tarball checksum verification" >&2
 	fi
 fi
 
-# 2. Optional PREEMPT_RT patch (always SHA-256 verified)
+# 2. Optional PREEMPT_RT patch (always SHA-256 verified before caching)
 if [ "$F3RP70_RT" = "1" ]; then
 	RT_DEST="$DL_DIR/$RT_PATCH_FILE"
 	if [ ! -f "$RT_DEST" ]; then
+		CURRENT_TMP="${RT_DEST}.tmp"
 		if [ -n "$RT_PATCH_LOCAL" ] && [ -f "$RT_PATCH_LOCAL" ]; then
 			echo "[fetch] copying local RT patch: $RT_PATCH_LOCAL"
-			cp "$RT_PATCH_LOCAL" "${RT_DEST}.tmp"
-			mv "${RT_DEST}.tmp" "$RT_DEST"
+			cp "$RT_PATCH_LOCAL" "$CURRENT_TMP"
 		else
 			echo "[fetch] downloading $RT_PATCH_URL"
-			curl -fL --retry 3 -o "${RT_DEST}.tmp" "$RT_PATCH_URL"
-			mv "${RT_DEST}.tmp" "$RT_DEST"
+			curl -fL --retry 3 -o "$CURRENT_TMP" "$RT_PATCH_URL"
 		fi
+		echo "${RT_PATCH_SHA256}  ${CURRENT_TMP}" | sha256sum -c -
+		mv "$CURRENT_TMP" "$RT_DEST"
+		CURRENT_TMP=""
+	else
+		echo "${RT_PATCH_SHA256}  ${RT_DEST}" | sha256sum -c -
 	fi
-	echo "${RT_PATCH_SHA256}  ${RT_DEST}" | sha256sum -c -
 fi
 
 # 3. f3rp70-linux-bsp
@@ -85,10 +99,16 @@ else
 	BSP_TAR="$DL_DIR/f3rp70-linux-bsp-v${F3RP70_BSP_VERSION}.tar.gz"
 	if [ ! -f "$BSP_TAR" ]; then
 		echo "[fetch] downloading $F3RP70_BSP_URL"
-		curl -fL --retry 3 -o "${BSP_TAR}.tmp" "$F3RP70_BSP_URL"
-		mv "${BSP_TAR}.tmp" "$BSP_TAR"
-	fi
-	if [ -n "$F3RP70_BSP_SHA256" ]; then
+		CURRENT_TMP="${BSP_TAR}.tmp"
+		curl -fL --retry 3 -o "$CURRENT_TMP" "$F3RP70_BSP_URL"
+		if [ -n "$F3RP70_BSP_SHA256" ]; then
+			echo "${F3RP70_BSP_SHA256}  ${CURRENT_TMP}" | sha256sum -c -
+		else
+			echo "[fetch] WARNING: F3RP70_BSP_SHA256 is unset; skipping BSP tarball checksum verification" >&2
+		fi
+		mv "$CURRENT_TMP" "$BSP_TAR"
+		CURRENT_TMP=""
+	elif [ -n "$F3RP70_BSP_SHA256" ]; then
 		echo "${F3RP70_BSP_SHA256}  ${BSP_TAR}" | sha256sum -c -
 	else
 		echo "[fetch] WARNING: F3RP70_BSP_SHA256 is unset; skipping BSP tarball checksum verification" >&2
@@ -102,10 +122,14 @@ fi
 KEYRING_DEST="$DL_DIR/$DEBIAN_KEYRING_DEB"
 if [ ! -f "$KEYRING_DEST" ]; then
 	echo "[fetch] downloading $DEBIAN_KEYRING_URL"
-	curl -fL --retry 3 -o "${KEYRING_DEST}.tmp" "$DEBIAN_KEYRING_URL"
-	mv "${KEYRING_DEST}.tmp" "$KEYRING_DEST"
+	CURRENT_TMP="${KEYRING_DEST}.tmp"
+	curl -fL --retry 3 -o "$CURRENT_TMP" "$DEBIAN_KEYRING_URL"
+	echo "${DEBIAN_KEYRING_SHA256}  ${CURRENT_TMP}" | sha256sum -c -
+	mv "$CURRENT_TMP" "$KEYRING_DEST"
+	CURRENT_TMP=""
+else
+	echo "${DEBIAN_KEYRING_SHA256}  ${KEYRING_DEST}" | sha256sum -c -
 fi
-echo "${DEBIAN_KEYRING_SHA256}  ${KEYRING_DEST}" | sha256sum -c -
 rm -rf "$BUILD_DIR/keyrings"
 mkdir -p "$BUILD_DIR/keyrings"
 dpkg-deb -x "$KEYRING_DEST" "$BUILD_DIR/keyrings"

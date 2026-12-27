@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify tag matches VERSION
+      - name: Verify tag matches VERSION and stable release pins checksums
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           version=$(tr -d '[:space:]' < VERSION)
@@ -40,6 +40,15 @@ jobs:
           if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
             echo "Tag ${GITHUB_REF_NAME} does not match VERSION (${expected})" >&2
             exit 1
+          fi
+          if [[ "${GITHUB_REF_NAME}" != *-* ]]; then
+            # shellcheck source=scripts/common.sh
+            source scripts/common.sh
+            load_versions config/versions.mk
+            if [ -z "${LINUX_CIP_SHA256:-}" ] || [ -z "${F3RP70_BSP_SHA256:-}" ]; then
+              echo "Stable tag ${GITHUB_REF_NAME} requires non-empty LINUX_CIP_SHA256 and F3RP70_BSP_SHA256 in config/versions.mk" >&2
+              exit 1
+            fi
           fi
 
       - name: Run static checks

@@ -5,7 +5,9 @@
 # Manage read-only rootfs + tmpfs OverlayFS boot mode on Yokogawa F3RP70-2L.
 # Usage: f3rp70-overlay <status|enable|disable>
 
-set -eu
+set -feu
+
+LOCK_FILE="/run/f3rp70-overlay.lock"
 
 usage() {
 	cat >&2 << 'EOF'
@@ -49,49 +51,107 @@ with_boot_mount() {
 	part1="$(detect_boot_part1)"
 	if [ ! -b "$part1" ]; then
 		echo "f3rp70-overlay: boot partition not found: $part1" >&2
-		exit 1
+		return 1
+	fi
+	if [ "$action" != "check" ] && findmnt -rn -S "$part1" >/dev/null 2>&1; then
+		echo "f3rp70-overlay: $part1 is already mounted; unmount it before modifying /overlay" >&2
+		return 1
 	fi
 
 	mnt="$(mktemp -d /tmp/f3rp70-boot.XXXXXX)"
+	mounted=0
 	cleanup() {
-		if mountpoint -q "$mnt" 2>/dev/null; then
-			umount "$mnt" || true
+		rc=0
+		if [ "$mounted" -eq 1 ] && mountpoint -q "$mnt" 2>/dev/null; then
+			if ! umount "$mnt"; then
+				echo "f3rp70-overlay: failed to unmount $mnt" >&2
+				rc=1
+			fi
 		fi
 		rmdir "$mnt" 2>/dev/null || true
+		return "$rc"
 	}
-	trap cleanup EXIT INT TERM
+	trap 'cleanup || true' EXIT
+	trap 'cleanup || true; exit 130' INT
+	trap 'cleanup || true; exit 143' TERM
 
 	case "$action" in
 		check)
 			if ! err="$(mount -t vfat -o ro "$part1" "$mnt" 2>&1)"; then
 				echo "$err" >&2
-				exit 1
+				return 1
 			fi
+			mounted=1
 			if [ -e "$mnt/overlay" ]; then
-				echo "present ($part1:/overlay)"
+				msg="present ($part1:/overlay)"
 			else
-				echo "absent ($part1:/overlay)"
+				msg="absent ($part1:/overlay)"
 			fi
+			if ! umount "$mnt"; then
+				mounted=0
+				echo "f3rp70-overlay: failed to unmount $mnt" >&2
+				return 1
+			fi
+			mounted=0
+			rmdir "$mnt" 2>/dev/null || true
+			trap - EXIT INT TERM
+			echo "$msg"
 			;;
 		enable)
 			if ! err="$(mount -t vfat -o rw "$part1" "$mnt" 2>&1)"; then
 				echo "$err" >&2
-				exit 1
+				return 1
 			fi
-			printf 'overlay=1\n' > "$mnt/overlay"
+			mounted=1
+			printf 'overlay=1\n' > "$mnt/overlay.tmp"
 			sync
+			mv -f "$mnt/overlay.tmp" "$mnt/overlay"
+			sync
+			if ! umount "$mnt"; then
+				mounted=0
+				echo "f3rp70-overlay: failed to unmount $mnt" >&2
+				return 1
+			fi
+			mounted=0
+			rmdir "$mnt" 2>/dev/null || true
+			trap - EXIT INT TERM
 			echo "OverlayFS mode enabled on $part1 (/overlay created). Reboot to apply."
 			;;
 		disable)
 			if ! err="$(mount -t vfat -o rw "$part1" "$mnt" 2>&1)"; then
 				echo "$err" >&2
-				exit 1
+				return 1
 			fi
-			rm -f "$mnt/overlay"
+			mounted=1
+			rm -f "$mnt/overlay" "$mnt/overlay.tmp"
 			sync
+			if ! umount "$mnt"; then
+				mounted=0
+				echo "f3rp70-overlay: failed to unmount $mnt" >&2
+				return 1
+			fi
+			mounted=0
+			rmdir "$mnt" 2>/dev/null || true
+			trap - EXIT INT TERM
 			echo "OverlayFS mode disabled on $part1 (/overlay removed). Reboot to apply."
 			;;
 	esac
+}
+
+run_locked() {
+	if [ -w /run ]; then
+		lock_path="$LOCK_FILE"
+	else
+		lock_path="/tmp/f3rp70-overlay.lock"
+	fi
+	if command -v flock >/dev/null 2>&1; then
+		(
+			flock -x 9
+			with_boot_mount "$1"
+		) 9>"$lock_path"
+	else
+		with_boot_mount "$1"
+	fi
 }
 
 cmd="${1:-}"
@@ -104,18 +164,19 @@ case "$cmd" in
 			echo "Upper layer (/rootfs.rw): $(df -h /rootfs.rw 2>/dev/null | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}')"
 		fi
 		if [ "$(id -u)" -eq 0 ]; then
-			echo "Boot flag (next boot)   : $(with_boot_mount check)"
+			boot_state="$(run_locked check)"
+			echo "Boot flag (next boot)   : $boot_state"
 		else
 			echo "Boot flag (next boot)   : run with sudo to inspect $(detect_boot_part1)"
 		fi
 		;;
 	enable)
 		require_root
-		with_boot_mount enable
+		run_locked enable
 		;;
 	disable)
 		require_root
-		with_boot_mount disable
+		run_locked disable
 		;;
 	*)
 		usage

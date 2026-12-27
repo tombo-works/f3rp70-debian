@@ -35,10 +35,15 @@ ldconfig -p | grep libm3
 
 ### Compiling and Linking Against `libm3.so` on Debian 13 (`armhf` / `t64`)
 
-When compiling natively on F3RP70 (after installing `build-essential` in RW mode) or cross-compiling with `arm-linux-gnueabihf-gcc`, link against `/usr/local/lib/libm3.so.1` while keeping 64-bit `time_t` (`t64`):
+When compiling natively on F3RP70 (after installing `build-essential` in RW mode), Debian 13 `t64` defaults to 64-bit `time_t`. When cross-compiling from an Ubuntu 24.04 host with `arm-linux-gnueabihf-gcc`, pass `-D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64` explicitly:
 
 ```sh
+# Native on F3RP70 (Debian 13 t64)
 gcc -O2 -I/path/to/yokogawa_include app.c -L/usr/local/lib -l:libm3.so.1 -o app
+
+# Cross-compile from Ubuntu 24.04 host
+arm-linux-gnueabihf-gcc -O2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
+    -I/path/to/yokogawa_include app.c -L/path/to/libm3_dir -l:libm3.so.1 -o app
 ```
 
 ## `systemd` Service Ordering Requirement
@@ -63,5 +68,6 @@ WantedBy=multi-user.target
 ## ABI, Y2038, and OverlayFS Notes
 
 - **ARM32 little-endian ABI & custom errno**: All `/dev/m3*` ioctl layouts, SysV IPC interrupt notifications (`CONFIG_SYSVIPC=y`, `f3rp70_do_msgsnd()`), 8 MiB SRAM partitioning, and subsystem-specific negative errno codes (157–460 range) are preserved.
+- **Optical expansion subunit (`F3LR01-0N`)**: Supports both boot-time automatic detection and runtime hot-add / power-cycle re-initialization for expansion subunits connected via `F3LR01-0N`.
 - **Y2038 compatibility**: Static ABI audit confirmed that `libm3.so.1.0.2` has zero `time_t` / `stat` dependencies and runs unmodified from Debian 13 `t64` (64-bit `time_t`) applications past 2038. See [docs/y2038.md](y2038.md).
-- **OverlayFS persistence**: When running with `f3rp70-overlay enable`, writes to `/` go to `tmpfs` and are discarded on reboot; store persistent application data on internal SD2 (`/dev/mmcblk1`) or battery-backed SRAM (`/dev/mtd*` / `M3IO_STORE_SRAM`).
+- **OverlayFS persistence**: When running with `f3rp70-overlay enable`, writes to `/` go to `tmpfs` and are discarded on reboot; store persistent application data on internal SD2 (`/dev/mmcblk1`) or battery-backed user SRAM (`/dev/mtd1` / `M3IO_STORE_SRAM`).

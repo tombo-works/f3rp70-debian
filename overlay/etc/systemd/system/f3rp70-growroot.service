@@ -4,6 +4,7 @@
 [Unit]
 Description=Expand root ext4 partition to fill SD card on first RW boot
 ConditionPathExists=!/var/lib/f3rp70/root-expanded
+ConditionPathIsReadWrite=/
 After=local-fs.target
 
 [Service]

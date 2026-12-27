@@ -14,6 +14,7 @@ POSIX_SCRIPTS=(
 	overlay/usr/local/sbin/f3rp70-overlay
 	overlay/usr/local/sbin/f3rp70-rtc-sync
 	overlay/usr/local/sbin/f3rp70-growroot
+	overlay/usr/local/sbin/f3rp70-firstboot-ssh-keys
 )
 
 BASH_SCRIPTS=(

@@ -3,13 +3,14 @@
 
 [Unit]
 Description=Generate SSH host keys on first boot
-ConditionPathExistsGlob=!/etc/ssh/ssh_host_*_key
+DefaultDependencies=no
 After=local-fs.target
-Before=ssh.service
+Conflicts=shutdown.target
+Before=ssh.service ssh.socket shutdown.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/ssh-keygen -A
+ExecStart=/usr/local/sbin/f3rp70-firstboot-ssh-keys
 RemainAfterExit=yes
 
 [Install]

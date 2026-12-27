@@ -6,7 +6,10 @@
 # Invoked by U-Boot when the 'overlay' flag file is present on SD partition 1:
 #   root=/dev/mmcblkXp2 ro ... overlayroot=tmpfs overlayroot_size=256M init=/usr/local/sbin/f3rp70-overlay-init
 
-set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+set -fu
 
 log_kmsg() {
 	if [ -w /dev/kmsg ]; then
@@ -15,9 +18,67 @@ log_kmsg() {
 	printf 'f3rp70-overlay-init: %s\n' "$1" >&2
 }
 
+MOVED_MOUNTS=0
+
 fallback_init() {
-	log_kmsg "ERROR: $1; falling back to /sbin/init"
+	msg="$1"
+	shift
+	cd / 2>/dev/null || true
+	if [ "$MOVED_MOUNTS" -eq 1 ]; then
+		mount --move /rootfs/dev /dev 2>/dev/null || true
+		mount --move /rootfs/sys /sys 2>/dev/null || true
+		mount --move /rootfs/proc /proc 2>/dev/null || true
+		mount --move /rootfs/rootfs.rw /rootfs.rw 2>/dev/null || true
+	fi
+	umount /rootfs 2>/dev/null || true
+	umount /rootfs.rw 2>/dev/null || true
+	log_kmsg "ERROR: ${msg}; falling back to /sbin/init"
 	exec /sbin/init "$@"
+}
+
+# Validate overlayroot_size=<SIZE> (non-zero, safe upper bound <= 768M / 75% on 1 GiB RAM)
+validate_tmpfs_size() {
+	raw="$1"
+	case "$raw" in
+		""|0|0[KMGkmg%]) return 1 ;;
+	esac
+	case "$raw" in
+		*[!0-9KMGkmg%]*) return 1 ;;
+	esac
+	unit=""
+	num="$raw"
+	case "$raw" in
+		*[KMGkmg%])
+			unit="${raw#"${raw%?}"}"
+			num="${raw%?}"
+			;;
+	esac
+	case "$num" in
+		""|*[!0-9]*|0*) return 1 ;;
+	esac
+	# Guard against overly long numbers that could overflow 32-bit shell arithmetic
+	if [ "${#num}" -gt 9 ]; then
+		return 1
+	fi
+	case "$unit" in
+		"%")
+			[ "$num" -ge 1 ] && [ "$num" -le 75 ] || return 1
+			;;
+		M|m)
+			[ "$num" -ge 16 ] && [ "$num" -le 768 ] || return 1
+			;;
+		K|k)
+			[ "$num" -ge 16384 ] && [ "$num" -le 786432 ] || return 1
+			;;
+		G|g)
+			return 1
+			;;
+		"")
+			# Raw bytes: 16 MiB .. 768 MiB
+			[ "$num" -ge 16777216 ] && [ "$num" -le 805306368 ] || return 1
+			;;
+	esac
+	return 0
 }
 
 # Ensure base virtual filesystems are mounted
@@ -33,11 +94,11 @@ if [ -r /proc/cmdline ] && IFS= read -r cmdline < /proc/cmdline; then
 		case "$arg" in
 			overlayroot_size=*)
 				val="${arg#overlayroot_size=}"
-				case "$val" in
-					*[!0-9KMGkmg%]*) ;;
-					"") ;;
-					*) TMPFS_SIZE="$val" ;;
-				esac
+				if validate_tmpfs_size "$val"; then
+					TMPFS_SIZE="$val"
+				else
+					log_kmsg "WARN: ignoring invalid/unsafe overlayroot_size=${val}, using ${TMPFS_SIZE}"
+				fi
 				;;
 		esac
 	done
@@ -58,6 +119,7 @@ mount -t overlay overlay \
 	|| fallback_init "mount overlay failed" "$@"
 
 # Move virtual filesystems and upper layer into the new root before pivot_root
+MOVED_MOUNTS=1
 mount --move /rootfs.rw /rootfs/rootfs.rw || fallback_init "move /rootfs.rw failed" "$@"
 mount --move /proc /rootfs/proc           || fallback_init "move /proc failed" "$@"
 mount --move /sys /rootfs/sys             || fallback_init "move /sys failed" "$@"

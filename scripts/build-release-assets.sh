@@ -126,7 +126,7 @@ PREFIX="f3rp70-debian-${VERSION}-trixie-armhf-${RT_TAG}"
 IMAGE_NAME="${PREFIX}.img"
 IMG="$OUT_DIR/$IMAGE_NAME"
 ROOTFS_TAR="$ARTDIR/rootfs.tar"
-LINUX_TAR="$DL_DIR/linux-cip-${LINUX_CIP_TAG}.tar.gz"
+LINUX_TAR="$DL_DIR/linux-cip-${LINUX_CIP_VERSION}.tar.gz"
 RT_PATH="$DL_DIR/$RT_PATCH_FILE"
 BSP_TAR="$DL_DIR/f3rp70-linux-bsp-v${F3RP70_BSP_VERSION}.tar.gz"
 KEYRING_GPG="$BUILD_DIR/keyrings/usr/share/keyrings/debian-archive-keyring.gpg"
@@ -164,7 +164,7 @@ fi
 
 PKG_TSV="$TMP_WORK/packages.tsv"
 dpkg-query --admindir="$TMP_WORK/dpkg" -W \
-	-f='${binary:Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n' \
+	-f='${binary:Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${Built-Using}\t${Static-Built-Using}\n' \
 	| LC_ALL=C sort > "$PKG_TSV"
 PKG_COUNT="$(wc -l < "$PKG_TSV")"
 
@@ -231,7 +231,7 @@ MANIFEST="$RELEASE_DIR/${PREFIX}.packages.manifest"
 	echo "debian_keyring_sha256: ${DEBIAN_KEYRING_SHA256}"
 	echo "installed_binary_packages: ${PKG_COUNT}"
 	echo ""
-	printf 'Binary-Package\tVersion\tArchitecture\tSource-Package\tSource-Version\n'
+	printf 'Binary-Package\tVersion\tArchitecture\tSource-Package\tSource-Version\tBuilt-Using\tStatic-Built-Using\n'
 	cat "$PKG_TSV"
 } > "$MANIFEST"
 echo "[release-assets] wrote $(basename "$MANIFEST") (${PKG_COUNT} installed packages)"
@@ -239,7 +239,7 @@ echo "[release-assets] wrote $(basename "$MANIFEST") (${PKG_COUNT} installed pac
 # 3. Bundle kernel, RT patch, BSP, effective kernel.config, and f3rp70-debian source
 KB_STAGE="$TMP_WORK/f3rp70-debian-${VERSION}-kernel-and-bsp-sources"
 mkdir -p "$KB_STAGE"
-cp "$LINUX_TAR" "$KB_STAGE/linux-cip-${LINUX_CIP_TAG}.tar.gz"
+cp "$LINUX_TAR" "$KB_STAGE/linux-cip-${LINUX_CIP_VERSION}.tar.gz"
 if [ "$F3RP70_RT" = "1" ]; then
 	cp "$RT_PATH" "$KB_STAGE/$RT_PATCH_FILE"
 fi
@@ -302,9 +302,29 @@ APT_EOF
 	apt-get "${APT_OPTS[@]}" update >/dev/null
 
 	SRC_LIST="$TMP_WORK/unique-sources.tsv"
-	awk -F'\t' '{print $4 "\t" $5}' "$PKG_TSV" | LC_ALL=C sort -u > "$SRC_LIST"
+	awk -F'\t' '
+		{
+			if ($4 != "" && $5 != "") print $4 "\t" $5
+			for (col = 6; col <= 7; col++) {
+				if ($col == "") continue
+				n = split($col, items, ",")
+				for (i = 1; i <= n; i++) {
+					s = items[i]
+					gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+					if (s ~ /^[A-Za-z0-9.+_-]+[[:space:]]*\(=[[:space:]]*[^)[:space:]]+\)$/) {
+						pkg = s
+						sub(/[[:space:]]*\(=.*$/, "", pkg)
+						ver = s
+						sub(/^.*\(=[[:space:]]*/, "", ver)
+						sub(/\)$/, "", ver)
+						print pkg "\t" ver
+					}
+				}
+			}
+		}
+	' "$PKG_TSV" | LC_ALL=C sort -u > "$SRC_LIST"
 	SRC_COUNT="$(wc -l < "$SRC_LIST")"
-	echo "[release-assets] downloading ${SRC_COUNT} unique Debian source packages"
+	echo "[release-assets] downloading ${SRC_COUNT} unique Debian source packages (including Built-Using / Static-Built-Using)"
 
 	FAIL_COUNT=0
 	while IFS=$'\t' read -r src_pkg src_ver; do

@@ -25,23 +25,27 @@ Key highlights:
 | Memory | 1 GiB DDR3 SDRAM |
 | OS | Debian 13 (`trixie`, `armhf` / 64-bit `time_t` `t64`) |
 | Linux kernel | [CIP Linux](https://www.cip-project.org/) `6.12.111-cip32` + `rt21` (`PREEMPT_RT`, in-tree `=m` modules) |
-| Storage (SD) | Front SD1 (`/dev/mmcblk0`, default boot) and internal SD2 (`/dev/mmcblk1`) |
+| Storage (SD) | Front SD1 (`/dev/mmcblk0`, priority) and internal SD2 (`/dev/mmcblk1`); boots automatically from either slot |
 | Partition layout | MBR 2 partitions: p1 `100 MiB` FAT32 (`uEnv.txt`, `zImage`, DTB), p2 `ext4` (`/` auto-expanded on first boot) |
 | UART / Console | `ttyPS0` (115200 8N1, console only) |
-| Ethernet | Dual 1 Gbps (`eth0`: `192.168.3.72/24` static, `eth1`: DHCPv4 via `systemd-networkd`) |
+| Hostname / Ethernet | Default hostname `f3rp70`; Dual 1 Gbps (`eth0`: `192.168.3.72/24` static, `eth1`: DHCPv4 via `systemd-networkd`) |
 | Networking | `nftables`, `WireGuard`, `TUN`, 802.1Q VLAN, L2 Bridge |
-| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`, including `F3LR01-0N` optical expansion subunit) + optional `f3rp70-phy-dump` diagnostic driver/CLI |
+| FA-M3 / PLC bus | 12 in-tree modules (`/dev/m3*`, including `F3LR01-0N` optical expansion subunit) + optional `f3rp70-phy-dump` diagnostic driver (`sudo modprobe f3rp70-phy-dump`, root `0400`) & CLI |
 | GPIO / I2C / SPI | Internal onboard buses only (no external user pin header; use `/dev/m3io` for I/O) |
 | RTC | Battery-backed RTC (`/dev/rtc0`, 1970–2069 UTC) with `f3rp70-rtc-sync.service` + `chrony` |
 
 ## Getting Started
 
-1. Download the `.img.xz` image (and verify `SHA256SUMS`) from [GitHub Releases](https://github.com/tombo-works/f3rp70-debian/releases), or build locally (see [docs/for-developers.md](docs/for-developers.md)).
-2. Write the image to a **full-size SD card** (4 GiB or larger recommended):
+1. Download the `.img.xz` image and `SHA256SUMS` from [GitHub Releases](https://github.com/tombo-works/f3rp70-debian/releases), and verify the downloaded file (pass `--ignore-missing` when downloading only the image):
+   ```sh
+   sha256sum --ignore-missing -c SHA256SUMS
+   ```
+   Alternatively, build locally (see [docs/for-developers.md](docs/for-developers.md)).
+2. Write the image to a **full-size SD card** (4 GiB or larger recommended; avoid microSD-to-SD adapters):
    ```sh
    xzcat f3rp70-debian-<version>-trixie-armhf-rt.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    ```
-3. Insert the SD card into the **front SD1 slot** and power on F3RP70-2L.
+3. Insert the SD card into either the **front SD1 slot** (priority if both slots contain a bootable SD) or the **internal SD2 slot** and power on F3RP70-2L.
 4. On first boot, the image automatically:
    - Expands partition 2 (`ext4`) to fill the SD card (`f3rp70-growroot.service`)
    - Generates unique SSH host keys (`f3rp70-firstboot-ssh-keys.service`)
@@ -71,8 +75,9 @@ sudo f3rp70-overlay enable
 sudo reboot
 ```
 
-- While enabled, U-Boot passes `root=/dev/mmcblk0p2 ro ... init=/usr/local/sbin/f3rp70-overlay-init`, mounting the SD `ext4` partition strictly read-only at `/rootfs.ro` and placing all runtime writes into RAM (`tmpfs`, default `256M`, configurable via `overlay_size=` in `uEnv.txt`).
+- While enabled, U-Boot passes `root=/dev/mmcblk${bootenv_drv}p2 ro ... init=/usr/local/sbin/f3rp70-overlay-init`, mounting the SD `ext4` partition strictly read-only at `/rootfs.ro` and placing all runtime writes into RAM (`tmpfs`, default `256M`, configurable via `overlay_size=` in `uEnv.txt` within `16M`–`768M` / `1%`–`75%`).
 - `systemd-journald` is capped at `32M` in volatile `/run/log/journal` to prevent RAM exhaustion.
+- To reduce SD wear, OverlayFS RAM usage, RT jitter, and offline boot stalls, `apt-daily.timer`, `apt-daily-upgrade.timer`, `dpkg-db-backup.timer`, and `e2scrub_all.timer` are disabled and `systemd-networkd-wait-online.service` is masked by default (re-enable/unmask with `systemctl` if needed).
 - Check status at any time with `sudo f3rp70-overlay status`.
 - Return to read-write mode for maintenance with `sudo f3rp70-overlay disable && sudo reboot` (or remove the `overlay` file from partition 1 on any PC).
 - Store persistent operational data on a separate medium (e.g. internal SD2 `/dev/mmcblk1`) when running in OverlayFS mode.
@@ -96,13 +101,14 @@ For the full `/dev/m3*` device table, `systemd` service startup ordering (`After
 ## Limitations
 
 - **Verified hardware**: Verified on **F3RP70-2L** (`zynq-f3rp70.dtb`); other variants such as `F3RP70-1R` are unverified.
+- **Factory QSPI NOR protection & MTD map**: **Never erase or write to the factory QSPI NOR flash**—it holds the non-redistributable factory `BOOT.BIN` (FSBL, FPGA bitstream, and U-Boot) and board MAC/model data, and corrupting it can brick the module. Only the trailing 64 KiB is exposed read-only as `/dev/mtd2` (`reserved`, with `CONFIG_MTD_SPI_NOR_SWP_KEEP=y` and `CONFIG_MTD_PARTITIONED_MASTER=n` keeping the `BOOT.BIN` region unexposed); `/dev/mtd0` is the 256 MiB parallel NOR (`user`), and `/dev/mtd1` is the 7.5 MiB battery-backed user SRAM (`user sram`).
 - **Internal buses only**: Internal GPIO / I2C / SPI have no external user pin header (use FA-M3 I/O modules via `/dev/m3io`; avoid unintended writes to `/dev/i2c-1`; `SPI0` / `spi1.0` is unbound by default).
-- **Factory QSPI U-Boot & SD cards**: Factory QSPI U-Boot is never modified. Full-size SD cards (and OverlayFS protection during field operation) are recommended for long-term reliability.
+- **SD cards & OverlayFS**: Factory QSPI U-Boot is never modified. Use full-size SD cards (avoid microSD-to-SD adapters) and OverlayFS protection during field operation for long-term reliability.
 - **Non-RT verification scope**: Non-RT (`F3RP70_RT=0`) kernel builds are verified via cross-compilation; hardware boot verification has been performed with `PREEMPT_RT` enabled.
 
 ## License
 
-Build scripts, configuration files, and runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), [REUSE.toml](REUSE.toml), and `LICENSES/`). Corresponding source archives for published `.img.xz` release binaries are provided alongside the image on GitHub Releases.
+Build scripts, configuration files, and runtime scripts in this repository are licensed under **Apache-2.0**; kernel configuration fragments are licensed under **GPL-2.0-only** (see [LICENSE](LICENSE), [REUSE.toml](REUSE.toml), and `LICENSES/`). Corresponding source archives for published `.img.xz` release binaries are provided alongside the image on GitHub Releases (`*.packages.manifest`, `*-kernel-and-bsp-sources.tar.xz`, `*-trixie-deb-sources.tar` or independent split archives `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ... — extract each `.partNN.tar` individually with `tar -xf`; do **not** concatenate them with `cat`).
 
 ## Disclaimer & Trademarks
 

@@ -29,6 +29,19 @@ GEN_TMP="$BUILD_DIR/genimage-tmp"
 ROOT_TREE="$BUILD_DIR/rootfs-tree"
 GEN_CFG="$BUILD_DIR/genimage.cfg"
 
+IMG="$OUT_DIR/$IMAGE_NAME"
+BOOT_VFAT="$OUT_DIR/boot.vfat"
+ROOT_EXT4="$OUT_DIR/rootfs.ext4"
+
+VERIFIED=0
+cleanup_image_intermediates() {
+	rm -f "$BOOT_VFAT" "$ROOT_EXT4"
+	if [ "$VERIFIED" -ne 1 ]; then
+		rm -f "$IMG" "${IMG}.sha256"
+	fi
+}
+trap cleanup_image_intermediates EXIT
+
 mkdir -p "$OUT_DIR" "$GEN_IN"
 if [ -d "$ROOT_TREE" ] || [ -d "$GEN_TMP" ]; then
 	unshare --user --map-root-user --map-auto -- rm -rf "$ROOT_TREE" "$GEN_TMP"
@@ -59,10 +72,6 @@ unshare --user --map-root-user --map-auto -- /bin/bash -euo pipefail -c '
 		--config "$6"
 ' _ "$ARTDIR/rootfs.tar" "$ROOT_TREE" "$GEN_TMP" "$GEN_IN" "$OUT_DIR" "$GEN_CFG"
 
-IMG="$OUT_DIR/$IMAGE_NAME"
-BOOT_VFAT="$OUT_DIR/boot.vfat"
-ROOT_EXT4="$OUT_DIR/rootfs.ext4"
-
 echo "[image] verifying partition table, FAT32 p1, and ext4 p2 (debugfs)"
 /sbin/sfdisk -l "$IMG"
 
@@ -88,12 +97,37 @@ echo "$SUDO_STAT" | grep -q 'User:     0   Group:     0' || { echo "[image] ERRO
 ERT3_STAT="$(debugfs_stat /home/ert3)"
 echo "$ERT3_STAT" | grep -q 'User:  1000   Group:  1000' || { echo "[image] ERROR: /home/ert3 not owned by 1000:1000" >&2; echo "$ERT3_STAT" >&2; exit 1; }
 
+# 2b. Verify root:root (0:0) ownership and non-group/world-writable modes on /etc, overlays, and /lib/modules
+verify_root_mode() {
+	local path="$1"
+	local expected_mode="$2"
+	local st
+	st="$(debugfs_stat "$path")"
+	echo "$st" | grep -q 'User:     0   Group:     0' || { echo "[image] ERROR: $path is not owned by 0:0" >&2; echo "$st" >&2; exit 1; }
+	echo "$st" | grep -q "Mode:  ${expected_mode}" || { echo "[image] ERROR: $path does not have mode ${expected_mode}" >&2; echo "$st" >&2; exit 1; }
+}
+verify_root_mode /etc 0755
+verify_root_mode /etc/f3rp70-debian-release 0644
+verify_root_mode /etc/ssh 0755
+verify_root_mode /etc/ssh/sshd_config.d 0755
+verify_root_mode /etc/ssh/sshd_config.d/50-f3rp70.conf 0644
+verify_root_mode /etc/systemd/system 0755
+verify_root_mode /etc/systemd/system/f3rp70-os-led.service 0644
+verify_root_mode /lib/modules 0755
+verify_root_mode "/lib/modules/${KREL}" 0755
+verify_root_mode "/lib/modules/${KREL}/kernel/drivers/f3rp70/f3rp70-bus/f3rp70-bus.ko" 0644
+
+# 2c. Verify /etc/machine-id is empty (Size: 0) for per-device first-boot generation
+MID_STAT="$(debugfs_stat /etc/machine-id)"
+echo "$MID_STAT" | grep -Eq 'Size:[[:space:]]+0([[:space:]]|$)' || { echo "[image] ERROR: /etc/machine-id must be empty (Size: 0)" >&2; echo "$MID_STAT" >&2; exit 1; }
+
 # 3. Required scripts, runtime binaries, mountpoints, configs, and CLI
 for p in \
 	/usr/local/sbin/f3rp70-overlay-init \
 	/usr/local/sbin/f3rp70-overlay \
 	/usr/local/sbin/f3rp70-rtc-sync \
 	/usr/local/sbin/f3rp70-growroot \
+	/usr/local/sbin/f3rp70-firstboot-ssh-keys \
 	/usr/local/bin/f3rp70-phy-dump \
 	/usr/sbin/hwclock \
 	/usr/bin/growpart \
@@ -166,6 +200,7 @@ if [ "$DOC_COUNT" -lt 50 ]; then
 fi
 
 (cd "$OUT_DIR" && sha256sum "$IMAGE_NAME" > "${IMAGE_NAME}.sha256")
+VERIFIED=1
 rm -f "$BOOT_VFAT" "$ROOT_EXT4"
 
 echo "[image] ALL VERIFICATIONS PASSED:"

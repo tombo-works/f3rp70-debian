@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Tombo Works
+# SPDX-License-Identifier: Apache-2.0
+#
+# Ensure non-empty OpenSSH host keys exist on first boot and recover cleanly
+# from any 0-byte key left behind by an interrupted power loss.
+
+set -eu
+
+SSH_DIR="/etc/ssh"
+
+# Remove any truncated/empty private key (and its matching .pub) first
+for f in "$SSH_DIR"/ssh_host_*_key; do
+	[ -e "$f" ] || continue
+	if [ ! -s "$f" ]; then
+		rm -f "$f" "${f}.pub"
+	fi
+done
+
+# Ensure all 3 standard OpenSSH host key pairs are present and non-empty;
+# if either half is missing/empty, remove both so ssh-keygen -A regenerates the pair.
+need_gen=0
+for ktype in rsa ecdsa ed25519; do
+	priv="$SSH_DIR/ssh_host_${ktype}_key"
+	pub="${priv}.pub"
+	if [ ! -s "$priv" ] || [ ! -s "$pub" ]; then
+		rm -f "$priv" "$pub"
+		need_gen=1
+	fi
+done
+
+if [ "$need_gen" -eq 1 ]; then
+	/usr/bin/ssh-keygen -A
+	sync
+fi

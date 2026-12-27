@@ -3,9 +3,10 @@
 #
 # Pinned upstream versions and checksums for f3rp70-debian builds.
 
-LINUX_CIP_TAG       ?= v6.12.111-cip32
+LINUX_CIP_VERSION   ?= 6.12.111-cip32
+LINUX_CIP_TAG       ?= v$(LINUX_CIP_VERSION)
 LINUX_CIP_COMMIT    ?= f721d8d6df5972522a35438cf356d6a41836aff1
-LINUX_CIP_URL       ?= https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git/snapshot/linux-cip-$(LINUX_CIP_TAG).tar.gz
+LINUX_CIP_URL       ?= https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git/snapshot/linux-cip-$(LINUX_CIP_VERSION).tar.gz
 # Optional SHA-256 for URL downloads (pin on release; local LINUX_CIP_GIT_DIR verifies LINUX_CIP_COMMIT)
 LINUX_CIP_SHA256    ?=
 

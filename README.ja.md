@@ -25,23 +25,27 @@
 | メモリ | 1 GiB DDR3 SDRAM |
 | OS | Debian 13（`trixie` / `armhf`、64-bit `time_t` `t64`） |
 | Linux カーネル | [CIP Linux](https://www.cip-project.org/) `6.12.111-cip32` + `rt21`（`PREEMPT_RT`, in-tree `=m` モジュール） |
-| ストレージ（SD） | 前面 SD1（`/dev/mmcblk0`, 既定起動）および内部 SD2（`/dev/mmcblk1`） |
+| ストレージ（SD） | 前面 SD1（`/dev/mmcblk0`, 優先）および内部 SD2（`/dev/mmcblk1`）。どちらのスロットからも無設定で自動起動 |
 | パーティション構成 | MBR 2 パーティション: p1 `100 MiB` FAT32（`uEnv.txt`, `zImage`, DTB）、p2 `ext4`（`/` 初回起動時自動拡張） |
 | UART / コンソール | `ttyPS0`（115200 8N1、コンソール専用） |
-| Ethernet | Dual 1 Gbps（`eth0`: `192.168.3.72/24` 静的、`eth1`: `systemd-networkd` DHCPv4） |
+| ホスト名 / Ethernet | 既定ホスト名 `f3rp70`、Dual 1 Gbps（`eth0`: `192.168.3.72/24` 静的、`eth1`: `systemd-networkd` DHCPv4） |
 | ネットワーク機能 | `nftables`、`WireGuard`、`TUN`、802.1Q VLAN、L2 Bridge |
-| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`、`F3LR01-0N` 光増設サブユニット対応）＋任意診断ドライバ/CLI `f3rp70-phy-dump` |
+| FA-M3 / PLC バス | 12 in-tree モジュール（`/dev/m3*`、`F3LR01-0N` 光増設サブユニット対応）＋任意診断ドライバ（手動 `sudo modprobe f3rp70-phy-dump`、root `0400`）/CLI `f3rp70-phy-dump` |
 | GPIO / I2C / SPI | 基板内部バス専用（外部ユーザーピンヘッダなし。外部 I/O には `/dev/m3io` を使用） |
 | RTC | バッテリバックアップ RTC（`/dev/rtc0`, 1970〜2069 年 UTC）＋`f3rp70-rtc-sync.service`＋`chrony` |
 
 ## クイックスタート
 
-1. [GitHub Releases](https://github.com/tombo-works/f3rp70-debian/releases) から `.img.xz` をダウンロード（`SHA256SUMS` で検証）するか、ローカルでビルドします（[docs/for-developers.ja.md](docs/for-developers.ja.md)）。
-2. **フルサイズ SD カード**（4 GiB 以上推奨）へ書き込みます：
+1. [GitHub Releases](https://github.com/tombo-works/f3rp70-debian/releases) から `.img.xz` と `SHA256SUMS` をダウンロードし、検証します（イメージ単体のみダウンロードする場合は `--ignore-missing` を付与してください）：
+   ```sh
+   sha256sum --ignore-missing -c SHA256SUMS
+   ```
+   ローカルでビルドする場合は [docs/for-developers.ja.md](docs/for-developers.ja.md) を参照してください。
+2. **フルサイズ SD カード**（4 GiB 以上推奨、microSD 変換アダプタ非推奨）へ書き込みます：
    ```sh
    xzcat f3rp70-debian-<version>-trixie-armhf-rt.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    ```
-3. SD カードを **前面 SD1 スロット** へ挿して F3RP70-2L の電源を入れます。
+3. SD カードを **前面 SD1 スロット**（両スロットに起動可能 SD がある場合は SD1 優先）または **内部 SD2 スロット** へ挿して F3RP70-2L の電源を入れます。
 4. 初回起動時に以下が自動実行されます：
    - 第 2 パーティション（`ext4`）を SD 容量全体へ自動拡張（`f3rp70-growroot.service`）
    - 固有 SSH ホスト鍵の生成（`f3rp70-firstboot-ssh-keys.service`）
@@ -71,8 +75,9 @@ sudo f3rp70-overlay enable
 sudo reboot
 ```
 
-- 有効時は U-Boot が `root=/dev/mmcblk0p2 ro ... init=/usr/local/sbin/f3rp70-overlay-init` を渡し、SD の `ext4` を `/rootfs.ro` に厳密読み取り専用でマウントしたうえで実行時書込みをすべて RAM（`tmpfs`、既定 `256M`、`uEnv.txt` の `overlay_size=` で変更可）へ逃がします。
+- 有効時は U-Boot が `root=/dev/mmcblk${bootenv_drv}p2 ro ... init=/usr/local/sbin/f3rp70-overlay-init` を渡し、SD の `ext4` を `/rootfs.ro` に厳密読み取り専用でマウントしたうえで実行時書込みをすべて RAM（`tmpfs`、既定 `256M`、`uEnv.txt` の `overlay_size=` で `16M`〜`768M` / `1%`〜`75%` の範囲内で変更可）へ逃がします。
 - RAM 枯渇防止のため、`systemd-journald` は揮発性 `/run/log/journal` 上で最大 `32M` に制限しています。
+- SD 摩耗・OverlayFS RAM 圧迫・RT ジッタ・両 NIC 未結線時の起動待ちハングを避けるため、`apt-daily.timer`・`apt-daily-upgrade.timer`・`dpkg-db-backup.timer`・`e2scrub_all.timer` を既定無効化し、`systemd-networkd-wait-online.service` をマスクしています（必要時は `systemctl` で有効化/マスク解除可能）。
 - 現在の状態は `sudo f3rp70-overlay status` でいつでも確認できます。
 - 保守のために通常 RW モードへ戻すには `sudo f3rp70-overlay disable && sudo reboot`（または PC 上で第 1 パーティションの `overlay` ファイルを削除）を実行してください。
 - OverlayFS モード運用時の永続データは別媒体（内部 SD2 `/dev/mmcblk1` 等）へ保存してください。
@@ -96,13 +101,14 @@ sudo reboot
 ## 制限事項
 
 - **検証済み機種**: 実機検証済みは **F3RP70-2L**（`zynq-f3rp70.dtb`）のみです。`F3RP70-1R` 等その他バリアントは未検証です。
+- **工場出荷 QSPI NOR 保護と MTD マップ**: **工場出荷 QSPI NOR フラッシュを絶対に消去・書込みしないでください**。非公開の工場出荷 `BOOT.BIN`（FSBL・FPGA ビットストリーム・工場 U-Boot）および個体 MAC/機種名領域が格納されており、破損すると本体が起動不能になります。Linux からは末尾 64 KiB のみを `/dev/mtd2`（`reserved`・読取専用）として露出し、`CONFIG_MTD_SPI_NOR_SWP_KEEP=y` と `CONFIG_MTD_PARTITIONED_MASTER=n` により先頭 `BOOT.BIN` 領域を非露出に保っています（`/dev/mtd0`＝256 MiB 並列 NOR `user`、`/dev/mtd1`＝7.5 MiB バッテリバックアップ ユーザー SRAM `user sram`）。
 - **内部バス専用**: GPIO / I2C / SPI は基板内部バス専用で外部ユーザーピンヘッダはありません（外部 I/O には `/dev/m3io` を使用してください。`/dev/i2c-1` への意図しない書込みを避けてください。`SPI0` / `spi1.0` は既定未バインドです）。
-- **工場出荷 QSPI U-Boot・SD カード**: 工場出荷 QSPI U-Boot は一切改変しません。長期運用の信頼性のためフルサイズ SD カードの使用（および実運用時の OverlayFS 保護）を推奨します。
+- **SD カード・OverlayFS**: 工場出荷 QSPI U-Boot は一切改変しません。長期運用の信頼性のため、microSD 変換アダプタを避けたフルサイズ SD カードの使用（および実運用時の OverlayFS 保護）を推奨します。
 - **非 RT 検証範囲**: 非 RT（`F3RP70_RT=0`）カーネルはクロスビルド検証済みですが、実機起動検証は `PREEMPT_RT` 有効版で実施しています。
 
 ## ライセンス
 
-本リポジトリのビルドスクリプト・設定・ランタイムスクリプトは **Apache-2.0**、カーネル設定フラグメントは **GPL-2.0-only** です（[LICENSE](LICENSE)、[REUSE.toml](REUSE.toml)、`LICENSES/` 参照）。GitHub Releases で公開する `.img.xz` バイナリイメージに対応するソースアーカイブ一式は同一 Release に同時添付して提供します。
+本リポジトリのビルドスクリプト・設定・ランタイムスクリプトは **Apache-2.0**、カーネル設定フラグメントは **GPL-2.0-only** です（[LICENSE](LICENSE)、[REUSE.toml](REUSE.toml)、`LICENSES/` 参照）。GitHub Releases で公開する `.img.xz` バイナリイメージに対応するソースアーカイブ一式（`*.packages.manifest`、`*-kernel-and-bsp-sources.tar.xz`、`*-trixie-deb-sources.tar` または独立分割された `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ...）を同一 Release に同時添付して提供します（各 `.partNN.tar` は独立した tar のため `cat` で結合せず個別に `tar -xf` で展開してください）。
 
 ## 免責事項・商標
 
