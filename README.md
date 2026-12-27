@@ -46,9 +46,9 @@ Key highlights:
    xzcat f3rp70-debian-<version>-trixie-armhf-rt.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    ```
 3. Insert the SD card into either the **front SD1 slot** (priority if both slots contain a bootable SD) or the **internal SD2 slot** and power on F3RP70-2L.
-4. On first boot, the image automatically:
-   - Expands partition 2 (`ext4`) to fill the SD card (`f3rp70-growroot.service`)
-   - Generates unique SSH host keys (`f3rp70-firstboot-ssh-keys.service`)
+4. On boot, the image automatically:
+   - Expands partition 2 (`ext4`) to fill the SD card on first boot (`f3rp70-growroot.service`)
+   - Generates unique SSH host keys on first boot (`f3rp70-firstboot-ssh-keys.service`)
    - Loads all 12 FA-M3 drivers and synchronizes system time from `/dev/rtc0` (`f3rp70-rtc-sync.service`)
    - Turns on the front `OS` LED once boot completes and turns it off on shutdown (`f3rp70-os-led.service`)
 5. Connect via serial console (`115200 8N1`) or SSH (`ssh ert3@192.168.3.72`):
@@ -96,7 +96,7 @@ For the full `/dev/m3*` device table, `systemd` service startup ordering (`After
 
 - [docs/libm3-compatibility.md](docs/libm3-compatibility.md) — `/dev/m3*` devices, `libm3.so` setup, and `systemd` unit ordering
 - [docs/y2038.md](docs/y2038.md) — Debian 13 `t64` (64-bit `time_t`), RTC sync, and application guidelines
-- [docs/for-developers.md](docs/for-developers.md) — Host dependencies, rootless local builds, `PREEMPT_RT` ON/OFF, and SD2 boot
+- [docs/for-developers.md](docs/for-developers.md) — Host dependencies, rootless local builds, `PREEMPT_RT` ON/OFF, and SD1/SD2 boot
 
 ## Limitations
 

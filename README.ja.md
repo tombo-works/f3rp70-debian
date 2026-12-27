@@ -46,9 +46,9 @@
    xzcat f3rp70-debian-<version>-trixie-armhf-rt.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    ```
 3. SD カードを **前面 SD1 スロット**（両スロットに起動可能 SD がある場合は SD1 優先）または **内部 SD2 スロット** へ挿して F3RP70-2L の電源を入れます。
-4. 初回起動時に以下が自動実行されます：
-   - 第 2 パーティション（`ext4`）を SD 容量全体へ自動拡張（`f3rp70-growroot.service`）
-   - 固有 SSH ホスト鍵の生成（`f3rp70-firstboot-ssh-keys.service`）
+4. 起動時に以下が自動実行されます：
+   - 初回起動時に第 2 パーティション（`ext4`）を SD 容量全体へ自動拡張（`f3rp70-growroot.service`）
+   - 初回起動時に固有 SSH ホスト鍵を生成（`f3rp70-firstboot-ssh-keys.service`）
    - FA-M3 ドライバ 12 本のロードと `/dev/rtc0` からのシステム時刻同期（`f3rp70-rtc-sync.service`）
    - OS 起動完了時に前面 `OS` LED を点灯し、シャットダウン時に消灯（`f3rp70-os-led.service`）
 5. シリアルコンソール（`115200 8N1`）または SSH（`ssh ert3@192.168.3.72`）でログインします：
@@ -96,7 +96,7 @@ sudo reboot
 
 - [docs/libm3-compatibility.ja.md](docs/libm3-compatibility.ja.md) — `/dev/m3*` デバイス一覧・`libm3.so` 配置・`systemd` サービス順序
 - [docs/y2038.ja.md](docs/y2038.ja.md) — Debian 13 `t64`（64-bit `time_t`）・RTC 同期・アプリ開発注意点
-- [docs/for-developers.ja.md](docs/for-developers.ja.md) — ホスト依存・rootless ローカルビルド・`PREEMPT_RT` ON/OFF・SD2 起動
+- [docs/for-developers.ja.md](docs/for-developers.ja.md) — ホスト依存・rootless ローカルビルド・`PREEMPT_RT` ON/OFF・SD1/SD2 起動
 
 ## 制限事項
 

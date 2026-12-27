@@ -8,7 +8,7 @@ This guide explains how to build, customize, and verify `f3rp70-debian` images l
 
 ```sh
 sudo apt install -y \
-  arch-test bc binfmt-support bison ca-certificates curl \
+  arch-test bc binfmt-support bison build-essential ca-certificates curl \
   device-tree-compiler dosfstools dpkg-dev e2fsprogs fdisk flex \
   gcc-arm-linux-gnueabihf genimage git kmod libc6-dev-armhf-cross \
   libelf-dev libssl-dev make mmdebstrap mtools patch \
@@ -43,7 +43,7 @@ Build outputs are placed in `out/`:
 - `out/f3rp70-debian-<version>-trixie-armhf-<rt|nonrt>.img`
 - `out/f3rp70-debian-<version>-trixie-armhf-<rt|nonrt>.img.sha256`
 
-To assemble release archives (`.img.xz`, package manifest including `Built-Using`/`Static-Built-Using`, kernel/BSP corresponding source bundle, Debian `deb-src` archives split into independent `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ... when exceeding `DEB_SOURCES_MAX_PART_MIB`, and `SHA256SUMS`; pass `COLLECT_DEB_SOURCES=0` to skip collecting Debian `deb-src` archives during local verification):
+To assemble release archives in `out/release/` (`.img.xz`, package manifest including `Built-Using`/`Static-Built-Using`, kernel/BSP corresponding source bundle, Debian `deb-src` archives split into independent `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ... when exceeding `DEB_SOURCES_MAX_PART_MIB`, and `SHA256SUMS`; pass `COLLECT_DEB_SOURCES=0` to skip collecting Debian `deb-src` archives during local verification):
 
 ```sh
 make release-assets
@@ -56,7 +56,7 @@ When extracting split `deb-src` archives, run `tar -xf` on each `.partNN.tar` fi
 - `PREEMPT_RT` ON (default): `make image F3RP70_RT=1`
 - `PREEMPT_RT` OFF: `make image F3RP70_RT=0`
 
-When switching `F3RP70_RT`, rebuild the kernel first (`make clean && make image F3RP70_RT=0` or `make kernel F3RP70_RT=0`); `build-rootfs.sh` and `build-image.sh` reject mismatched artifacts automatically.
+When switching `F3RP70_RT` to rebuild an image, rebuild both kernel and rootfs (`make clean && make image F3RP70_RT=0` or `make kernel rootfs image F3RP70_RT=0`; for a kernel-only check, run `make kernel F3RP70_RT=0`). `build-rootfs.sh` and `build-image.sh` reject mismatched artifacts automatically.
 
 The kernel build script automatically verifies all required `.config` symbols (including `CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y`, and networking features) as well as `W=1 -Werror` on `drivers/f3rp70/` and `intree: Y` on all 13 `.ko` modules. For details on the mandatory kernel patches applied by `f3rp70-linux-bsp` (including the KSZ9031 8 ms FLP timing patch rationale and link-partner troubleshooting), see [`f3rp70-linux-bsp` `docs/architecture.md`](https://github.com/tombo-works/f3rp70-linux-bsp/blob/main/docs/architecture.md).
 

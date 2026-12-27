@@ -8,7 +8,7 @@
 
 ```sh
 sudo apt install -y \
-  arch-test bc binfmt-support bison ca-certificates curl \
+  arch-test bc binfmt-support bison build-essential ca-certificates curl \
   device-tree-compiler dosfstools dpkg-dev e2fsprogs fdisk flex \
   gcc-arm-linux-gnueabihf genimage git kmod libc6-dev-armhf-cross \
   libelf-dev libssl-dev make mmdebstrap mtools patch \
@@ -43,7 +43,7 @@ make image \
 - `out/f3rp70-debian-<version>-trixie-armhf-<rt|nonrt>.img`
 - `out/f3rp70-debian-<version>-trixie-armhf-<rt|nonrt>.img.sha256`
 
-リリース用アセット（`.img.xz`・`Built-Using`/`Static-Built-Using` を含むパッケージマニフェスト・カーネル/BSP 対応ソースアーカイブ・`DEB_SOURCES_MAX_PART_MIB` 超過時に独立した `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ... へ分割される Debian `deb-src` アーカイブ・`SHA256SUMS` 一式。ローカル検証で Debian `deb-src` 収集を省略したい場合は `COLLECT_DEB_SOURCES=0` を指定）を生成するには以下を実行します：
+リリース用アセットを `out/release/` へ生成するには以下を実行します（`.img.xz`・`Built-Using`/`Static-Built-Using` を含むパッケージマニフェスト・カーネル/BSP 対応ソースアーカイブ・`DEB_SOURCES_MAX_PART_MIB` 超過時に独立した `*-trixie-deb-sources.part01.tar`, `.part02.tar`, ... へ分割される Debian `deb-src` アーカイブ・`SHA256SUMS` 一式。ローカル検証で Debian `deb-src` 収集を省略したい場合は `COLLECT_DEB_SOURCES=0` を指定）：
 
 ```sh
 make release-assets
@@ -56,7 +56,7 @@ make release-assets
 - `PREEMPT_RT` ON（既定）: `make image F3RP70_RT=1`
 - `PREEMPT_RT` OFF: `make image F3RP70_RT=0`
 
-`F3RP70_RT` を切り替える際は先にカーネルを再ビルドしてください（`make clean && make image F3RP70_RT=0` または `make kernel F3RP70_RT=0`）。`build-rootfs.sh` と `build-image.sh` は不整合な成果物を自動で拒否します。
+`F3RP70_RT` を切り替えてイメージを作り直す際は、カーネルと rootfs の両方を再ビルドしてください（`make clean && make image F3RP70_RT=0` または `make kernel rootfs image F3RP70_RT=0`。カーネル単体検証のみなら `make kernel F3RP70_RT=0`）。`build-rootfs.sh` と `build-image.sh` は不整合な成果物を自動で拒否します。
 
 カーネルビルドスクリプトは必須 `.config` 項目（`CONFIG_PM=n`, `CONFIG_CPU_IDLE=n`, `CONFIG_CPUFREQ_DT=n`, `CONFIG_MTD_SPI_NOR_SWP_KEEP=y`, `CONFIG_MTD_PARTITIONED_MASTER=n`, `CONFIG_RTC_INTF_DEV_UIE_EMUL=n`, `CONFIG_SYSVIPC=y`, `CONFIG_NF_LOG_SYSLOG=y`, `CONFIG_NEON=y`, `CONFIG_KERNEL_MODE_NEON=y`, `CONFIG_IPV6_SIT=m`, 12+1 `CONFIG_F3RP70_*=m`, `CONFIG_FHANDLE=y`, `CONFIG_OVERLAY_FS=y` およびネットワーク機能）に加え、`drivers/f3rp70/` の `W=1 -Werror` と全 13 `.ko` の `intree: Y` を自動検証します。なお `f3rp70-linux-bsp` が適用する必須パッチ（KSZ9031 の 8 ms FLP パッチ適用理由と特定スイッチとの相性切り分け指針を含む）の詳細は [`f3rp70-linux-bsp` `docs/architecture.ja.md`](https://github.com/tombo-works/f3rp70-linux-bsp/blob/main/docs/architecture.ja.md) を参照してください。
 
