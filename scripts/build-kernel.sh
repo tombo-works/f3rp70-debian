@@ -116,6 +116,7 @@ REQUIRED_CFG=(
 	'# CONFIG_PM is not set'
 	'# CONFIG_CPU_IDLE is not set'
 	'# CONFIG_CPU_FREQ is not set'
+	'CONFIG_MTD_OF_PARTS=y'
 	'# CONFIG_MTD_PARTITIONED_MASTER is not set'
 	'# CONFIG_RTC_INTF_DEV_UIE_EMUL is not set'
 	'# CONFIG_WATCHDOG_NOWAYOUT is not set'

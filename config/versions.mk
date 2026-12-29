@@ -14,10 +14,10 @@ RT_PATCH_FILE       ?= patch-6.12.111-rt21.patch.xz
 RT_PATCH_URL        ?= https://cdn.kernel.org/pub/linux/kernel/projects/rt/6.12/older/$(RT_PATCH_FILE)
 RT_PATCH_SHA256     ?= 8b9b7b59f0372e1e70b5fd99729765d335928ef0a0196fb1e869afc45fc69b55
 
-F3RP70_BSP_VERSION  ?= 0.1.0
+F3RP70_BSP_VERSION  ?= 0.1.1
 F3RP70_BSP_URL      ?= https://github.com/tombo-works/f3rp70-linux-bsp/archive/refs/tags/v$(F3RP70_BSP_VERSION).tar.gz
-# Pinned SHA-256 for published BSP release tarball
-F3RP70_BSP_SHA256   ?= ffaea8aa624ecc3d63c61cb2e2bc71bedad101d1e34ac911ee2f4a8493049c1e
+# Pending v0.1.1 GitHub release tarball SHA-256 (pinned in Step 3 before tagging)
+F3RP70_BSP_SHA256   ?=
 F3RP70_BSP_DIR      ?=
 
 DEBIAN_SUITE        ?= trixie

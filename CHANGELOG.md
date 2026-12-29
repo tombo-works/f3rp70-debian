@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.1
+
+- Update `f3rp70-linux-bsp` to `v0.1.1` (`PREEMPT_RT` per-transfer 100 ms RTC poll budget, standard `ofpart` `user sram` `mtd1` partitioning + payload-first SRAM log write, `CLOCK_MONOTONIC_RAW` watchdog countdown, immediate `m3mcom`/`m3flnet` period-shortening wakeup, `m3sysctl` removal ordering, `f3rp70-phy-dump` `open_memstream()`, and internal driver simplifications preserving 4.14 `libm3` ABI compatibility).
+- Add `CONFIG_MTD_OF_PARTS=y` to `scripts/build-kernel.sh` `REQUIRED_CFG` to enforce standard `ofpart` SRAM partitioning at build time.
+
 ## v0.1.0
 
 - Initial rootless `mmdebstrap` + `genimage` builder for Debian 13 (`trixie`, `armhf`, 64-bit `time_t` `t64`) on Yokogawa e-RT3 F3RP70-2L.
