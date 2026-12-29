@@ -16,8 +16,8 @@ RT_PATCH_SHA256     ?= 8b9b7b59f0372e1e70b5fd99729765d335928ef0a0196fb1e869afc45
 
 F3RP70_BSP_VERSION  ?= 0.1.1
 F3RP70_BSP_URL      ?= https://github.com/tombo-works/f3rp70-linux-bsp/archive/refs/tags/v$(F3RP70_BSP_VERSION).tar.gz
-# Pending v0.1.1 GitHub release tarball SHA-256 (pinned in Step 3 before tagging)
-F3RP70_BSP_SHA256   ?=
+# Pinned SHA-256 of published f3rp70-linux-bsp v0.1.1 GitHub archive tarball
+F3RP70_BSP_SHA256   ?= bcd1e31a8b6631ffb377a24d4786a00d892f937c840b12b445596e1d69be7861
 F3RP70_BSP_DIR      ?=
 
 DEBIAN_SUITE        ?= trixie
